@@ -1,0 +1,119 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --paper-bg: #fdf6ec;
+    --paper-card: #fffaf2;
+    --ink-primary: #3b2f2f;
+    --ink-soft: #6e5a55;
+    --pastel-rose: #f3c6c6;
+    --pastel-red: #d96b6b;
+    --pastel-sage: #b9d4b7;
+    --pastel-gold: #f5d88e;
+  }
+
+  html,
+  body {
+    font-family: 'Patrick Hand', cursive, sans-serif;
+    background-color: var(--paper-bg);
+    color: var(--ink-primary);
+    overflow-x: hidden;
+  }
+}
+
+.font-hand {
+  font-family: 'Patrick Hand', cursive, sans-serif;
+}
+
+.font-caveat {
+  font-family: 'Caveat', cursive, sans-serif;
+}
+
+.font-indie {
+  font-family: 'Indie Flower', cursive, sans-serif;
+}
+
+/* Tekstur kertas sketsa hangat dengan garis tipis samar */
+.sketchbook-paper {
+  background-color: #fdf6ec;
+  background-image:
+    radial-gradient(rgba(139, 106, 86, 0.08) 1px, transparent 0),
+    radial-gradient(rgba(217, 107, 107, 0.04) 1px, transparent 0),
+    linear-gradient(180deg, rgba(255, 250, 240, 0.65) 0%, rgba(248, 236, 220, 0.55) 100%);
+  background-size: 28px 28px, 44px 44px, 100% 100%;
+  background-position: 0 0, 14px 14px, 0 0;
+}
+
+/* Kertas surat bergaris tipis */
+.lined-letter-paper {
+  background-color: #fffcf7;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 31px,
+    rgba(196, 165, 145, 0.25) 32px
+  );
+  background-position-y: 8px;
+}
+
+/* Garis tepi organik tidak kaku seperti gambar tangan */
+.sketch-box {
+  border: 2.5px solid #3b2f2f;
+  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  box-shadow: 4px 4px 0px rgba(59, 47, 47, 0.14);
+}
+
+.sketch-box-soft {
+  border: 2px solid #4a3a37;
+  border-radius: 18px 24px 16px 22px / 22px 16px 24px 18px;
+  box-shadow: 3px 3px 0px rgba(59, 47, 47, 0.12);
+}
+
+.sketch-box-red {
+  border: 2.5px solid #b84a4a;
+  border-radius: 225px 18px 245px 16px / 16px 245px 18px 225px;
+  box-shadow: 5px 5px 0px rgba(184, 74, 74, 0.16);
+}
+
+.sketch-btn {
+  border: 2.5px solid #3b2f2f;
+  border-radius: 255px 22px 225px 20px / 20px 225px 22px 255px;
+  box-shadow: 3px 3px 0px #3b2f2f;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.2s ease;
+}
+
+.sketch-btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0px #3b2f2f;
+}
+
+.sketch-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0px #3b2f2f;
+}
+
+.sketch-pill {
+  border: 2px solid #3b2f2f;
+  border-radius: 24px 18px 22px 20px / 18px 22px 20px 24px;
+  box-shadow: 2px 2px 0px rgba(59, 47, 47, 0.18);
+}
+
+/* Custom scrollbar manis untuk surat & galeri */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(235, 220, 200, 0.45);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(168, 134, 118, 0.55);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(138, 102, 86, 0.75);
+}
