@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { APP_CONFIG } from '../config/content';
-import { KucingPunk } from './KucingPunk';
+import { KucingPunk, type CatMood, type CatPose } from './KucingPunk';
+import { Stage3Room3D } from './Stage3Room3D';
 import { playPaperFold, playPop } from '../utils/soundEffects';
 
 interface Stage3LetterProps {
@@ -14,469 +15,539 @@ type LetterPhase =
   | 'reading'
   | 'folding'
   | 'writing'
-  | 'bouquet';
+  | 'bouquet'
+  | 'polaroidReveal';
 
-const FALLING_PETALS = Array.from({ length: 16 }, (_, idx) => ({
-  id: idx,
-  left: `${(idx * 6.5 + 3) % 96}%`,
-  delay: (idx * 0.55) % 6,
-  duration: 7 + (idx % 5) * 1.4,
-  size: 14 + (idx % 4) * 4,
-  drift: idx % 2 === 0 ? 36 : -36,
-  color: idx % 3 === 0 ? '#f4b6bd' : idx % 3 === 1 ? '#e88d96' : '#f9d5d3',
-}));
+const SMOOTH_EASE = [0.22, 1, 0.36, 1] as const;
+
+const REAL_FLOWER_PHOTO = '/assets/Kenangan 3.jpeg';
+const REAL_FLOWER_CAPTION =
+  'bunga yang kamu buat sendiri tetapi ga sampe ke tangan ku';
+
+/**
+ * Bingkai Polaroid 3D Interaktif untuk foto asli bunga kertas (Kenangan 3.jpeg):
+ * perspective: 1000px, interactive 3D tilt (rotateX/rotateY) mengikuti kursor + bayangan 3D realistis.
+ */
+const InteractivePolaroid3D: React.FC = () => {
+  const [tilt, setTilt] = useState({ rotateX: 6, rotateY: -8 });
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const nx = (e.clientX - rect.left) / rect.width - 0.5;
+    const ny = (e.clientY - rect.top) / rect.height - 0.5;
+    setTilt({
+      rotateX: -ny * 18,
+      rotateY: nx * 22,
+    });
+  };
+
+  const handleMouseLeave = () => {
+    setTilt({ rotateX: 6, rotateY: -8 });
+  };
+
+  return (
+    <div style={{ perspective: '1000px' }} className="shrink-0">
+      <motion.div
+        initial={{
+          x: -110,
+          y: 20,
+          opacity: 0,
+          scale: 0.72,
+          rotateY: -28,
+          rotateX: 16,
+          rotateZ: -10,
+        }}
+        animate={{
+          x: [-110, -28, 0],
+          y: [20, -22, 0],
+          opacity: [0, 1, 1],
+          scale: [0.72, 1.03, 1],
+          rotateZ: [-10, 6, 3.5],
+        }}
+        transition={{
+          duration: 1.05,
+          times: [0, 0.55, 1],
+          ease: SMOOTH_EASE,
+        }}
+        onMouseMove={handleMouseMove}
+        onMouseLeave={handleMouseLeave}
+        className="relative"
+      >
+        {/* Bayangan kontak 3D realistis di atas meja kayu */}
+        <div className="pointer-events-none absolute -bottom-3 left-1/2 -translate-x-1/2 w-[88%] h-6 rounded-full bg-[#3f2818]/28 blur-md" />
+
+        <motion.div
+          animate={{
+            rotateX: tilt.rotateX,
+            rotateY: tilt.rotateY,
+          }}
+          transition={{ type: 'spring', stiffness: 220, damping: 20 }}
+          style={{ transformStyle: 'preserve-3d' }}
+          className="relative w-64 bg-[#fffefb] p-3 pb-5 border-2 border-[#3b2f2f] rounded-[4px] shadow-[12px_16px_28px_rgba(64,42,28,0.28)] cursor-pointer"
+        >
+          {/* Selotip pastel sketsa di atas bingkai */}
+          <div className="w-16 h-4 bg-[#f4d7b5]/85 border border-[#b08d6c]/45 -rotate-2 mx-auto -mt-5 mb-2 rounded-xs" />
+
+          {/* Foto asli Kenangan 3.jpeg */}
+          <div className="relative w-full aspect-[4/4.2] bg-[#efe5d8] border border-[#3b2f2f]/25 overflow-hidden rounded-[2px]">
+            <img
+              src={encodeURI(REAL_FLOWER_PHOTO)}
+              alt={REAL_FLOWER_CAPTION}
+              className="w-full h-full object-cover"
+            />
+            {/* Kilau cahaya 3D halus di permukaan foto */}
+            <div
+              style={{
+                background:
+                  'linear-gradient(135deg, rgba(255,255,255,0.22) 0%, transparent 55%)',
+              }}
+              className="pointer-events-none absolute inset-0"
+            />
+          </div>
+
+          <p className="mt-3 font-caveat text-[21px] leading-snug text-center text-[#3b2f2f] px-1">
+            {REAL_FLOWER_CAPTION}
+          </p>
+        </motion.div>
+      </motion.div>
+    </div>
+  );
+};
 
 export const Stage3Letter: React.FC<Stage3LetterProps> = ({ onComplete }) => {
   const [phase, setPhase] = useState<LetterPhase>('envelope');
-  const [commentIdx, setCommentIdx] = useState(0);
+  const [envelopeLanded, setEnvelopeLanded] = useState(false);
+  const [showContinueBtn, setShowContinueBtn] = useState(false);
 
-  // Komentar kecil Kucing Punk sesekali saat Adis membaca surat
+  // Fase 0 -> Fase 1: Setelah amplop merah 2D melayang masuk dan mendarat di atas meja (~1.25s)
   useEffect(() => {
-    if (phase !== 'reading') return;
-    const comments = APP_CONFIG.stage3.readingComments;
-    if (comments.length <= 1) return;
+    const landTimer = window.setTimeout(() => {
+      playPaperFold();
+      setEnvelopeLanded(true);
+    }, 1250);
 
-    const timer = window.setInterval(() => {
-      setCommentIdx((prev) => (prev + 1) % comments.length);
-    }, 9500);
+    return () => window.clearTimeout(landTimer);
+  }, []);
 
-    return () => window.clearInterval(timer);
-  }, [phase]);
-
-  // Rangkaian animasi Fase C: Melipat kertas -> Menulis "I Love You" -> Buket Bunga Kertas -> Lanjut Tahap 4
+  // Fase 3: Animasi lipat surat awal yang mulus & ringan -> Tulis "I Love You" -> Buket 2D + Polaroid 3D
   useEffect(() => {
     if (phase === 'folding') {
-      const t = window.setTimeout(() => {
+      const tWrite = window.setTimeout(() => {
         playPop();
         setPhase('writing');
-      }, 1150);
-      return () => window.clearTimeout(t);
+      }, 1050);
+
+      return () => window.clearTimeout(tWrite);
     }
 
     if (phase === 'writing') {
-      const t = window.setTimeout(() => {
+      const tBouquet = window.setTimeout(() => {
         playPaperFold();
         setPhase('bouquet');
-      }, 1900);
-      return () => window.clearTimeout(t);
+      }, 1250);
+      return () => window.clearTimeout(tBouquet);
     }
 
     if (phase === 'bouquet') {
-      const t = window.setTimeout(() => {
-        onComplete();
-      }, 6500);
+      const tPolaroid = window.setTimeout(() => {
+        playPop();
+        setPhase('polaroidReveal');
+      }, 1300);
+      return () => window.clearTimeout(tPolaroid);
+    }
+
+    if (phase === 'polaroidReveal') {
+      setShowContinueBtn(false);
+      const dialogueLen =
+        'Tuh lihat Dis, di sebelah buket ini ada foto bunga kertas asli yang dulu kamu bikin sendiri... Kak Fat masih nyimpen fotonya sampai sekarang lho~'
+          .length;
+      const t = window.setTimeout(
+        () => {
+          setShowContinueBtn(true);
+        },
+        dialogueLen * 24 + 1300
+      );
       return () => window.clearTimeout(t);
     }
-  }, [phase, onComplete]);
+  }, [phase]);
 
-  const handleOpenEnvelope = () => {
+  const handleOpenEnvelope = useCallback(() => {
     if (phase !== 'envelope') return;
     playPaperFold();
     setPhase('opening');
     window.setTimeout(() => {
       setPhase('reading');
-    }, 850);
-  };
+    }, 1100);
+  }, [phase]);
 
   const handleSaveNote = () => {
     playPaperFold();
     setPhase('folding');
   };
 
+  const catMessage =
+    phase === 'envelope'
+      ? envelopeLanded
+        ? 'Kita udah sampai di dunia nyata nih Dis... Lihat, ada amplop merah titipan Kak Fat di atas meja buat kamu. Coba klik amplopnya buat baca isinya~'
+        : undefined
+      : phase === 'reading'
+        ? 'Baca pelan-pelan ya Dis, Kak Fat nulis ini tulus banget buat kamu...'
+        : phase === 'polaroidReveal'
+          ? 'Tuh lihat Dis, di sebelah buket ini ada foto bunga kertas asli yang dulu kamu bikin sendiri... Kak Fat masih nyimpen fotonya sampai sekarang lho~'
+          : undefined;
+
+  const catPose: CatPose =
+    phase === 'polaroidReveal' ? 'lookRight' : 'front';
+
+  const catMood: CatMood =
+    phase === 'polaroidReveal' ? 'excited' : 'warm';
+
   return (
     <motion.section
-      initial={{ opacity: 0, scale: 0.96 }}
-      animate={{ opacity: 1, scale: 1 }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
       exit={{
         opacity: 0,
-        scale: 1.06,
-        filter: 'blur(8px)',
-        transition: { duration: 0.75, ease: 'easeInOut' },
+        scale: 1.04,
+        filter: 'blur(6px)',
+        transition: { duration: 0.7, ease: SMOOTH_EASE },
       }}
-      transition={{ duration: 0.5 }}
+      transition={{ duration: 0.55 }}
       className="relative z-10 min-h-screen w-full flex flex-col items-center justify-center px-4 pt-28 pb-16 overflow-hidden"
     >
-      {/* Animasi Kelopak Bunga Berjatuhan Lembut saat surat terbuka & buket */}
-      {(phase === 'reading' ||
-        phase === 'folding' ||
-        phase === 'writing' ||
-        phase === 'bouquet') && (
-        <div
-          className="fixed inset-0 pointer-events-none overflow-hidden z-0"
-          aria-hidden="true"
-        >
-          {FALLING_PETALS.map((petal) => (
-            <motion.svg
-              key={petal.id}
-              viewBox="0 0 24 24"
-              style={{
-                left: petal.left,
-                width: petal.size,
-                height: petal.size,
-              }}
-              className="absolute -top-8 opacity-70"
-              initial={{ y: -30, x: 0, rotate: 0, opacity: 0 }}
-              animate={{
-                y: ['0vh', '108vh'],
-                x: [0, petal.drift, -petal.drift * 0.5, petal.drift * 0.4],
-                rotate: [0, 140, 290, 420],
-                opacity: [0, 0.78, 0.78, 0],
-              }}
-              transition={{
-                duration: petal.duration,
-                delay: petal.delay,
-                repeat: Infinity,
-                ease: 'linear',
-              }}
-            >
-              <path
-                d="M12,2 C18,6 20,14 12,22 C4,14 6,6 12,2 Z"
-                fill={petal.color}
-                stroke="#c47d85"
-                strokeWidth="0.9"
-              />
-            </motion.svg>
-          ))}
-        </div>
-      )}
+      {/* Transisi Cahaya Gerbang Stage 2 memudar lembut ke Dunia Fana */}
+      <motion.div
+        initial={{ opacity: 0.92 }}
+        animate={{ opacity: 0 }}
+        transition={{ duration: 1.15, ease: SMOOTH_EASE }}
+        className="pointer-events-none fixed inset-0 z-40 bg-[radial-gradient(circle_at_center,#ffffff_0%,#fff6dc_55%,#f9e2c4_100%)]"
+      />
 
-      <AnimatePresence mode="wait">
-        {/* ================================================================ */}
-        {/* FASE A: AMPLOP MERAH HAND-DRAWN                                   */}
-        {/* ================================================================ */}
-        {(phase === 'envelope' || phase === 'opening') && (
-          <motion.div
-            key="envelope-phase"
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.92, y: -20 }}
-            transition={{ duration: 0.45 }}
-            className="relative z-10 flex flex-col items-center gap-6"
-          >
-            <KucingPunk
-              message={APP_CONFIG.stage3.envelopeDialogue}
-              pose="front"
-              mood="excited"
-              size="md"
-            />
+      {/* Latar Ruang Kamar & Meja Kayu 3D Bersih (z-0, tanpa kelopak & tanpa pot bunga) */}
+      <Stage3Room3D />
 
-            {/* Amplop Merah Melayang Berputar Pelan dari Sudut Atas */}
-            <motion.button
-              type="button"
-              onClick={handleOpenEnvelope}
-              initial={{ x: 130, y: -130, rotate: 22, scale: 0.68, opacity: 0 }}
-              animate={
-                phase === 'envelope'
-                  ? {
-                      x: 0,
-                      y: [0, -8, 0],
-                      rotate: [-1.5, 1.5, -1.5],
-                      scale: 1,
-                      opacity: 1,
-                    }
-                  : { x: 0, y: 0, rotate: 0, scale: 1.04, opacity: 1 }
-              }
-              transition={
-                phase === 'envelope'
-                  ? {
-                      x: { duration: 0.95, ease: [0.22, 1, 0.36, 1] },
-                      scale: { duration: 0.9, ease: 'easeOut' },
-                      opacity: { duration: 0.65 },
-                      y: {
-                        delay: 0.95,
-                        duration: 3.2,
-                        repeat: Infinity,
-                        ease: 'easeInOut',
-                      },
-                      rotate: {
-                        delay: 0.95,
-                        duration: 3.2,
-                        repeat: Infinity,
-                        ease: 'easeInOut',
-                      },
-                    }
-                  : { duration: 0.3 }
-              }
-              whileHover={{ scale: 1.04 }}
-              whileTap={{ scale: 0.97 }}
-              className="group relative w-72 h-48 sm:w-84 sm:h-56 cursor-pointer focus:outline-none"
-              aria-label="Buka amplop merah"
+      {/* ================================================================== */}
+      {/* LAPISAN UI DEPAN (z-10): AMPLOP 2D, SURAT 2D, BUKET 2D + POLAROID 3D*/}
+      {/* ================================================================== */}
+      <div className="relative z-10 w-full max-w-5xl flex flex-col items-center justify-center min-h-[420px]">
+        <AnimatePresence mode="wait">
+          {/* ============================================================== */}
+          {/* FASE 1: AMPLOP MERAH 2D HAND-DRAWN SVG (4 LAYER Z-INDEX PRESISI)*/}
+          {/* (1) Belakang z-10 -> (2) Kertas z-20 -> (3) Kantong Depan z-30  */}
+          {/* -> (4) Tutup Segitiga z-40 (tertutup) / z-15 (terbuka ke blkng) */}
+          {/* ============================================================== */}
+          {(phase === 'envelope' || phase === 'opening') && (
+            <motion.div
+              key="envelope-2d-phase"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0, scale: 0.94, y: -16 }}
+              transition={{ duration: 0.45, ease: SMOOTH_EASE }}
+              className="flex flex-col items-center justify-center mt-8"
             >
-              <svg
-                viewBox="0 0 320 210"
-                className="w-full h-full drop-shadow-[0_10px_18px_rgba(120,40,40,0.22)] overflow-visible"
+              <motion.button
+                type="button"
+                onClick={handleOpenEnvelope}
+                initial={{
+                  x: 240,
+                  y: -175,
+                  rotate: 16,
+                  scale: 0.72,
+                  opacity: 0,
+                }}
+                animate={
+                  phase === 'envelope'
+                    ? {
+                        x: [240, 75, 0],
+                        y: [-175, -55, 0],
+                        rotate: [16, -6, 0],
+                        scale: 1,
+                        opacity: 1,
+                      }
+                    : { x: 0, y: 12, rotate: 0, scale: 1.03, opacity: 1 }
+                }
+                transition={
+                  phase === 'envelope'
+                    ? {
+                        duration: 1.25,
+                        times: [0, 0.55, 1],
+                        ease: SMOOTH_EASE,
+                      }
+                    : { duration: 0.35, ease: SMOOTH_EASE }
+                }
+                whileHover={phase === 'envelope' ? { scale: 1.04, y: -4 } : undefined}
+                whileTap={phase === 'envelope' ? { scale: 0.97 } : undefined}
+                style={{ perspective: '1000px' }}
+                className="group relative w-76 h-52 sm:w-88 sm:h-60 cursor-pointer focus:outline-none"
+                aria-label="Buka amplop merah"
               >
-                {/* Kertas surat mengintip keluar saat phase === 'opening' */}
-                <motion.g
-                  initial={{ y: 20, opacity: 0 }}
-                  animate={
-                    phase === 'opening'
-                      ? { y: -42, opacity: 1 }
-                      : { y: 12, opacity: 0 }
-                  }
-                  transition={{ duration: 0.6, ease: 'easeOut' }}
-                >
-                  <rect
-                    x="36"
-                    y="24"
-                    width="248"
-                    height="130"
-                    rx="6"
-                    fill="#fffdf8"
-                    stroke="#3b2f2f"
-                    strokeWidth="2.4"
-                  />
-                  <line
-                    x1="58"
-                    y1="52"
-                    x2="180"
-                    y2="52"
-                    stroke="#d2b8a8"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                  />
-                  <line
-                    x1="58"
-                    y1="72"
-                    x2="254"
-                    y2="72"
-                    stroke="#d2b8a8"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                  />
-                  <line
-                    x1="58"
-                    y1="92"
-                    x2="230"
-                    y2="92"
-                    stroke="#d2b8a8"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                  />
-                </motion.g>
+                {/* Bayangan kontak lembut di atas meja kayu 3D */}
+                <div className="pointer-events-none absolute -bottom-3 left-1/2 -translate-x-1/2 w-4/5 h-5 rounded-full bg-[#3f2818]/24 blur-sm" />
 
-                {/* Badan Amplop Merah */}
-                <path
-                  d="M16,38 Q160,34 304,38 L300,192 Q160,198 20,192 Z"
-                  fill="#c84e4e"
-                  stroke="#3b2f2f"
-                  strokeWidth="3"
-                  strokeLinejoin="round"
-                />
-                {/* Jahitan garis putus-putus tepi sketsa */}
-                <path
-                  d="M25,47 L294,47 L291,184 L29,184 Z"
-                  fill="none"
-                  stroke="#f7d5d5"
-                  strokeWidth="1.5"
-                  strokeDasharray="6 5"
-                  opacity="0.65"
-                />
-
-                {/* Lipatan Samping & Bawah Amplop */}
-                <path
-                  d="M20,192 L134,112 L186,112 L300,192"
-                  fill="#b54242"
-                  stroke="#3b2f2f"
-                  strokeWidth="2.5"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M16,38 L128,116"
-                  stroke="#3b2f2f"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                />
-                <path
-                  d="M304,38 L192,116"
-                  stroke="#3b2f2f"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                />
-
-                {/* Tutup Amplop Atas (terbuka ke atas saat diklik) */}
-                <motion.g
-                  animate={
-                    phase === 'opening'
-                      ? { scaleY: -0.75, y: -4 }
-                      : { scaleY: 1, y: 0 }
-                  }
-                  transition={{ duration: 0.5, ease: 'easeInOut' }}
-                  style={{ transformOrigin: '160px 38px' }}
+                {/* (1) BELAKANG AMPLOP (z-10) */}
+                <svg
+                  viewBox="0 0 320 210"
+                  className="absolute inset-0 z-10 w-full h-full overflow-visible drop-shadow-[0_10px_18px_rgba(120,40,40,0.2)]"
                 >
                   <path
-                    d="M16,38 L160,130 L304,38 Z"
-                    fill="#d95b5b"
+                    d="M16,38 Q160,34 304,38 L300,192 Q160,198 20,192 Z"
+                    fill="#ad3a3a"
                     stroke="#3b2f2f"
                     strokeWidth="3"
                     strokeLinejoin="round"
                   />
-                  {/* Segel Hati Krem/Emas */}
-                  <circle
-                    cx="160"
-                    cy="118"
-                    r="19"
-                    fill="#fff4de"
-                    stroke="#3b2f2f"
-                    strokeWidth="2.4"
-                  />
-                  <path
-                    d="M160,127 C153,122 149,117 150,113 C151,109 156,109 160,113 C164,109 169,109 170,113 C171,117 167,122 160,127 Z"
-                    fill="#c84e4e"
-                  />
-                </motion.g>
-              </svg>
+                </svg>
 
-              <span className="block mt-2 text-sm text-[#8a5a52] group-hover:text-[#3b2f2f] transition-colors">
-                ✨ {APP_CONFIG.stage3.envelopeHint}
-              </span>
-            </motion.button>
-          </motion.div>
-        )}
-
-        {/* ================================================================ */}
-        {/* FASE B: MEMBACA SURAT PANJANG                                     */}
-        {/* ================================================================ */}
-        {phase === 'reading' && (
-          <motion.div
-            key="reading-phase"
-            initial={{ opacity: 0, y: 40, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.72, y: 20 }}
-            transition={{ duration: 0.55, ease: 'easeOut' }}
-            className="relative z-10 w-full max-w-2xl flex flex-col items-center gap-5"
-          >
-            {/* Lembaran Kertas Surat Bergaris */}
-            <div className="relative w-full lined-letter-paper sketch-box px-6 py-7 sm:px-10 sm:py-9 max-h-[62vh] sm:max-h-[65vh] overflow-y-auto">
-              {/* Selotip pastel dekoratif di sudut atas */}
-              <div className="w-20 h-5 bg-[#f4d7b5]/70 border border-[#b08d6c]/40 -rotate-3 mx-auto -mt-10 mb-5 rounded-xs" />
-
-              <h2 className="font-caveat text-3xl sm:text-4xl font-bold text-[#9c3e3e] mb-4">
-                {APP_CONFIG.stage3.letterTitle}
-              </h2>
-
-              <div className="space-y-4 text-[17px] sm:text-[19px] leading-[32px] text-[#3b2f2f]">
-                {APP_CONFIG.stage3.letterParagraphs.map((paragraph, index) => (
-                  <p key={index} className="whitespace-pre-line">
-                    {paragraph}
-                  </p>
-                ))}
-              </div>
-
-              <p className="mt-6 font-caveat text-3xl text-right text-[#7a3f3f] font-semibold">
-                {APP_CONFIG.stage3.letterSignature}
-              </p>
-
-              {/* Satu-satunya tombol utama di bagian paling bawah surat */}
-              <div className="mt-8 pt-4 border-t border-dashed border-[#c7b0a0] flex justify-center">
-                <motion.button
-                  type="button"
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.96 }}
-                  onClick={handleSaveNote}
-                  className="sketch-btn bg-[#f5c7c7] hover:bg-[#efadad] text-[#3b2f2f] font-bold text-lg sm:text-xl px-7 py-2.5 cursor-pointer"
-                >
-                  {APP_CONFIG.stage3.saveNoteButtonLabel}
-                </motion.button>
-              </div>
-            </div>
-
-            {/* Kucing Punk di bagian bawah (tidak menutupi teks surat) */}
-            <div className="w-full flex justify-end sm:pr-2">
-              <KucingPunk
-                message={APP_CONFIG.stage3.readingComments[commentIdx]}
-                pose="front"
-                mood="warm"
-                size="sm"
-                bubblePosition="left"
-              />
-            </div>
-          </motion.div>
-        )}
-
-        {/* ================================================================ */}
-        {/* FASE C: MELIPAT SURAT -> "I LOVE YOU" -> BUKET BUNGA KERTAS       */}
-        {/* ================================================================ */}
-        {(phase === 'folding' || phase === 'writing' || phase === 'bouquet') && (
-          <motion.div
-            key="bouquet-phase"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="relative z-10 w-full max-w-xl flex flex-col items-center justify-center gap-5"
-          >
-            {/* Tahap 1 & 2: Kertas terlipat rapi menjadi persegi kecil + tulisan "I Love You" */}
-            {(phase === 'folding' || phase === 'writing') && (
-              <div className="flex flex-col items-center justify-center min-h-[280px]">
+                {/* (2) KERTAS SURAT DI DALAM CELAH AMPLOP (z-20 — selalu di belakang kantong depan z-30!) */}
                 <motion.div
-                  initial={{ width: 280, height: 320, borderRadius: 12, rotate: 0 }}
-                  animate={{
-                    width: 176,
-                    height: 136,
-                    borderRadius: 10,
-                    rotate: -2,
+                  initial={{ y: 26, opacity: 0, scale: 0.95 }}
+                  animate={
+                    phase === 'opening'
+                      ? { y: -96, opacity: 1, scale: 1.02 }
+                      : { y: 26, opacity: 0, scale: 0.95 }
+                  }
+                  transition={{
+                    delay: phase === 'opening' ? 0.32 : 0,
+                    duration: 0.72,
+                    ease: SMOOTH_EASE,
                   }}
-                  transition={{ duration: 0.95, ease: [0.22, 1, 0.36, 1] }}
-                  className="relative bg-[#fffdf8] border-[2.5px] border-[#3b2f2f] shadow-[5px_5px_0px_rgba(59,47,47,0.16)] flex items-center justify-center overflow-hidden"
+                  className="pointer-events-none absolute inset-x-7 top-6 h-38 z-20 lined-letter-paper border-2 border-[#3b2f2f] rounded-md shadow-md px-5 py-4 text-left"
                 >
-                  {/* Garis lipatan kertas */}
-                  <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-[#d4c0b0]/80" />
-                  <div className="absolute inset-y-0 left-1/2 border-l border-dashed border-[#d4c0b0]/60" />
-
-                  {/* Animasi goresan tulisan tangan "I Love You" */}
-                  {phase === 'writing' && (
-                    <motion.div
-                      initial={{ clipPath: 'inset(0 100% 0 0)', opacity: 0.7 }}
-                      animate={{ clipPath: 'inset(0 0% 0 0)', opacity: 1 }}
-                      transition={{ duration: 1.3, ease: 'easeInOut' }}
-                      className="relative z-10 px-3 py-1"
-                    >
-                      <span className="font-caveat text-4xl font-bold text-[#b84444] tracking-wide">
-                        {APP_CONFIG.stage3.foldedNoteText}
-                      </span>
-                      <motion.svg
-                        viewBox="0 0 120 12"
-                        className="w-28 h-3 mx-auto -mt-1 text-[#d96b6b]"
-                      >
-                        <motion.path
-                          d="M4,8 Q60,2 116,7"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2.2"
-                          strokeLinecap="round"
-                          initial={{ pathLength: 0 }}
-                          animate={{ pathLength: 1 }}
-                          transition={{ duration: 0.9, delay: 0.55 }}
-                        />
-                      </motion.svg>
-                    </motion.div>
-                  )}
+                  <p className="font-caveat text-xl font-bold text-[#9c3e3e]">
+                    {APP_CONFIG.stage3.letterTitle}
+                  </p>
+                  <div className="mt-2 space-y-2 opacity-45">
+                    <div className="h-[2px] bg-[#8a6d5c] rounded-full w-11/12" />
+                    <div className="h-[2px] bg-[#8a6d5c] rounded-full w-4/5" />
+                    <div className="h-[2px] bg-[#8a6d5c] rounded-full w-3/4" />
+                  </div>
                 </motion.div>
 
-                <p className="mt-4 text-sm sm:text-base text-[#7c6158] italic">
-                  {phase === 'folding'
-                    ? 'Melipat surat dengan rapi...'
-                    : 'Menuliskan pesan kecil di atas lipatan kertas...'}
-                </p>
-              </div>
-            )}
+                {/* (3) KANTONG DEPAN AMPLOP (z-30 — menutupi bagian bawah kertas saat meluncur keluar!) */}
+                <svg
+                  viewBox="0 0 320 210"
+                  className="pointer-events-none absolute inset-0 z-30 w-full h-full overflow-visible"
+                >
+                  <path
+                    d="M16,38 L128,116 L20,192 Z"
+                    fill="#c84e4e"
+                    stroke="#3b2f2f"
+                    strokeWidth="2.4"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M304,38 L192,116 L300,192 Z"
+                    fill="#c84e4e"
+                    stroke="#3b2f2f"
+                    strokeWidth="2.4"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M20,192 L134,112 L186,112 L300,192 Q160,198 20,192 Z"
+                    fill="#d15656"
+                    stroke="#3b2f2f"
+                    strokeWidth="2.6"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M28,184 L292,184"
+                    fill="none"
+                    stroke="#f7d5d5"
+                    strokeWidth="1.5"
+                    strokeDasharray="6 5"
+                    opacity="0.65"
+                  />
+                </svg>
 
-            {/* Tahap 3: Buket Bunga Kertas Mawar Merah Bata & Pink Lembut + Note Terselip */}
-            {phase === 'bouquet' && (
+                {/* (4) TUTUP SEGITIGA ATAS (z-40 saat tertutup -> berubah ke z-[15] saat terbuka ke belakang!) */}
+                <motion.div
+                  initial={{ rotateX: 0 }}
+                  animate={
+                    phase === 'opening' ? { rotateX: 180 } : { rotateX: 0 }
+                  }
+                  transition={{ duration: 0.5, ease: SMOOTH_EASE }}
+                  style={{
+                    transformOrigin: 'top center',
+                    transformStyle: 'preserve-3d',
+                  }}
+                  className={`pointer-events-none absolute inset-x-0 top-[18%] h-[52%] ${
+                    phase === 'opening' ? 'z-[15]' : 'z-40'
+                  }`}
+                >
+                  <svg
+                    viewBox="0 0 320 112"
+                    className="w-full h-full overflow-visible"
+                  >
+                    <path
+                      d="M16,2 L160,94 L304,2 Z"
+                      fill="#dc5e5e"
+                      stroke="#3b2f2f"
+                      strokeWidth="3"
+                      strokeLinejoin="round"
+                    />
+                    <circle
+                      cx="160"
+                      cy="82"
+                      r="19"
+                      fill="#fff4de"
+                      stroke="#3b2f2f"
+                      strokeWidth="2.4"
+                    />
+                    <path
+                      d="M160,91 C153,86 149,81 150,77 C151,73 156,73 160,77 C164,73 169,73 170,77 C171,81 167,86 160,91 Z"
+                      fill="#c84e4e"
+                    />
+                  </svg>
+                </motion.div>
+
+                <span className="block mt-3 text-sm text-[#6b4f41] group-hover:text-[#3b2f2f] transition-colors bg-[#fffaf2]/85 px-3.5 py-1 rounded-full border border-[#3b2f2f]/15 w-fit mx-auto">
+                  ✨ {APP_CONFIG.stage3.envelopeHint}
+                </span>
+              </motion.button>
+            </motion.div>
+          )}
+
+          {/* ============================================================== */}
+          {/* FASE 2: MEMBACA SURAT PANJANG 2D (Bersih tanpa kelopak jatuh)  */}
+          {/* ============================================================== */}
+          {phase === 'reading' && (
+            <motion.div
+              key="reading-phase"
+              initial={{ opacity: 0, y: 32, scale: 0.9 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.78, y: 12 }}
+              transition={{ duration: 0.58, ease: SMOOTH_EASE }}
+              className="w-full max-w-xl lg:max-w-2xl flex flex-col items-center"
+            >
+              <div className="relative w-full lined-letter-paper sketch-box px-6 py-7 sm:px-10 sm:py-9 max-h-[58vh] sm:max-h-[62vh] overflow-y-auto shadow-[0_18px_36px_rgba(74,53,38,0.22)]">
+                <div className="w-20 h-5 bg-[#f4d7b5]/75 border border-[#b08d6c]/40 -rotate-2 mx-auto -mt-10 mb-5 rounded-xs" />
+
+                <h2 className="font-caveat text-3xl sm:text-4xl font-bold text-[#9c3e3e] mb-4">
+                  {APP_CONFIG.stage3.letterTitle}
+                </h2>
+
+                <div className="space-y-4 text-[17px] sm:text-[19px] leading-[32px] text-[#3b2f2f]">
+                  {APP_CONFIG.stage3.letterParagraphs.map((paragraph, index) => (
+                    <p key={index} className="whitespace-pre-line">
+                      {paragraph}
+                    </p>
+                  ))}
+                </div>
+
+                <p className="mt-6 font-caveat text-3xl text-right text-[#7a3f3f] font-semibold">
+                  {APP_CONFIG.stage3.letterSignature}
+                </p>
+
+                <div className="mt-8 pt-4 border-t border-dashed border-[#c7b0a0] flex justify-center">
+                  <motion.button
+                    type="button"
+                    whileHover={{ scale: 1.03 }}
+                    whileTap={{ scale: 0.96 }}
+                    onClick={handleSaveNote}
+                    className="sketch-btn bg-[#f5c7c7] hover:bg-[#efadad] text-[#3b2f2f] font-bold text-lg sm:text-xl px-7 py-2.5 cursor-pointer"
+                  >
+                    {APP_CONFIG.stage3.saveNoteButtonLabel}
+                  </motion.button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+
+          {/* ============================================================== */}
+          {/* FASE 3.1 – 3.2: ANIMASI LIPAT SURAT MULUS + "I LOVE YOU"       */}
+          {/* ============================================================== */}
+          {(phase === 'folding' || phase === 'writing') && (
+            <motion.div
+              key="smooth-fold-note"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0, scale: 0.78, y: -18 }}
+              transition={{ duration: 0.45, ease: SMOOTH_EASE }}
+              className="flex flex-col items-center justify-center min-h-[300px]"
+            >
               <motion.div
-                initial={{ opacity: 0, scale: 0.88, y: 20 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                transition={{ duration: 0.7, ease: 'easeOut' }}
-                className="flex flex-col items-center gap-4"
+                initial={{ width: 280, height: 310, borderRadius: 12, rotate: 0 }}
+                animate={{
+                  width: 184,
+                  height: 140,
+                  borderRadius: 10,
+                  rotate: -2,
+                }}
+                transition={{ duration: 0.95, ease: SMOOTH_EASE }}
+                className="relative bg-[#fffdf8] border-[2.5px] border-[#3b2f2f] shadow-[6px_6px_0px_rgba(59,47,47,0.16)] flex items-center justify-center overflow-hidden"
               >
-                <div className="relative w-72 h-80 sm:w-80 sm:h-88 flex items-center justify-center">
-                  {/* SVG Buket Bunga Kertas Hand-Drawn / Paper-Craft */}
+                {/* Garis lipatan kertas */}
+                <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-[#d4c0b0]/85" />
+                <div className="absolute inset-y-0 left-1/2 border-l border-dashed border-[#d4c0b0]/65" />
+
+                {/* Goresan tulisan tangan "I Love You" */}
+                {phase === 'writing' && (
+                  <motion.div
+                    initial={{ clipPath: 'inset(0 100% 0 0)', opacity: 0.7 }}
+                    animate={{ clipPath: 'inset(0 0% 0 0)', opacity: 1 }}
+                    transition={{ duration: 1.0, ease: SMOOTH_EASE }}
+                    className="relative z-10 px-3 py-1 text-center"
+                  >
+                    <span className="font-caveat text-4xl font-bold text-[#b84444] tracking-wide drop-shadow-[0_0_8px_rgba(245,216,142,0.75)]">
+                      {APP_CONFIG.stage3.foldedNoteText}
+                    </span>
+                    <motion.svg
+                      viewBox="0 0 120 12"
+                      className="w-28 h-3 mx-auto -mt-1 text-[#d96b6b]"
+                    >
+                      <motion.path
+                        d="M4,8 Q60,2 116,7"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        initial={{ pathLength: 0 }}
+                        animate={{ pathLength: 1 }}
+                        transition={{ duration: 0.75, delay: 0.3, ease: SMOOTH_EASE }}
+                      />
+                    </motion.svg>
+                  </motion.div>
+                )}
+              </motion.div>
+
+              <p className="mt-4 text-sm sm:text-base text-[#6b4f41] italic bg-[#fffaf2]/88 px-4 py-1.5 rounded-full border border-[#3b2f2f]/20 shadow-xs">
+                {phase === 'folding'
+                  ? 'Melipat surat dengan rapi...'
+                  : 'Menuliskan pesan kecil di atas lipatan kertas...'}
+              </p>
+            </motion.div>
+          )}
+
+          {/* ============================================================== */}
+          {/* FASE 3.3 – 3.4: BUKET BUNGA KERTAS 2D HAND-DRAWN (KIRI-TENGAH) */}
+          {/* + POLAROID 3D INTERAKTIF Kenangan 3.jpeg (SEBELAH KANAN BUKET) */}
+          {/* ============================================================== */}
+          {(phase === 'bouquet' || phase === 'polaroidReveal') && (
+            <motion.div
+              key="bouquet-2d-and-polaroid-3d"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.65, ease: SMOOTH_EASE }}
+              className="w-full flex flex-col items-center justify-center gap-6"
+            >
+              <div className="flex flex-col md:flex-row items-center justify-center gap-6 lg:gap-12">
+                {/* BUKET BUNGA KERTAS 2D HAND-DRAWN SVG (Meluncur halus dari kiri) */}
+                <motion.div
+                  layout
+                  initial={{ x: -90, opacity: 0, rotate: -8, scale: 0.88 }}
+                  animate={{ x: 0, opacity: 1, rotate: 0, scale: 1 }}
+                  transition={{ duration: 0.85, ease: SMOOTH_EASE }}
+                  className="relative w-68 h-76 sm:w-76 sm:h-84 flex items-center justify-center shrink-0"
+                >
+                  {/* Bayangan kontak di atas meja kayu 3D */}
+                  <div className="pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 w-44 h-6 rounded-full bg-[#3f2818]/24 blur-sm" />
+
                   <svg
                     viewBox="0 0 300 340"
-                    className="w-full h-full drop-shadow-[0_10px_18px_rgba(59,47,47,0.16)] overflow-visible"
-                    aria-label="Ilustrasi Buket Bunga Kertas"
+                    className="w-full h-full drop-shadow-[0_12px_18px_rgba(59,47,47,0.18)] overflow-visible"
+                    aria-label="Ilustrasi Buket Bunga Kertas 2D"
                   >
-                    {/* Kertas pembungkus belakang (kraft krem) */}
+                    {/* Kertas pembungkus belakang */}
                     <path
                       d="M72,118 L150,74 L228,118 L186,282 L114,282 Z"
                       fill="#e8d0b3"
@@ -516,15 +587,14 @@ export const Stage3Letter: React.FC<Stage3LetterProps> = ({ onComplete }) => {
                       />
                     </g>
 
-                    {/* Lipatan Kertas "I Love You" Diselipkan Manis di Atas Buket */}
+                    {/* Lipatan Kertas "I Love You" Meluncur Terselip Rapi di Tengah Buket */}
                     <motion.g
-                      initial={{ y: -72, rotate: -14, opacity: 0 }}
-                      animate={{ y: 0, rotate: -6, opacity: 1 }}
+                      initial={{ y: -90, x: 24, rotate: -14, opacity: 0 }}
+                      animate={{ y: 0, x: 0, rotate: -5, opacity: 1 }}
                       transition={{
-                        delay: 0.3,
-                        duration: 0.85,
-                        type: 'spring',
-                        bounce: 0.35,
+                        delay: 0.25,
+                        duration: 0.9,
+                        ease: SMOOTH_EASE,
                       }}
                       style={{ transformOrigin: '150px 84px' }}
                     >
@@ -560,102 +630,29 @@ export const Stage3Letter: React.FC<Stage3LetterProps> = ({ onComplete }) => {
                       </text>
                     </motion.g>
 
-                    {/* Mawar Kertas 1 (Kiri — Merah Bata) */}
+                    {/* 5 Mawar Kertas Merah Bata & Pink Lembut */}
                     <g transform="translate(106, 152)">
-                      <circle
-                        cx="0"
-                        cy="0"
-                        r="26"
-                        fill="#c4514b"
-                        stroke="#3b2f2f"
-                        strokeWidth="2.3"
-                      />
-                      <path
-                        d="M-14,-8 C-4,-20 16,-14 14,2 C12,16 -8,18 -14,6 C-18,-2 -6,-12 4,-6 C10,-2 6,8 -2,6"
-                        fill="none"
-                        stroke="#3b2f2f"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                      />
+                      <circle cx="0" cy="0" r="26" fill="#c4514b" stroke="#3b2f2f" strokeWidth="2.3" />
+                      <path d="M-14,-8 C-4,-20 16,-14 14,2 C12,16 -8,18 -14,6 C-18,-2 -6,-12 4,-6 C10,-2 6,8 -2,6" fill="none" stroke="#3b2f2f" strokeWidth="2" strokeLinecap="round" />
                     </g>
-
-                    {/* Mawar Kertas 2 (Kanan — Merah Bata) */}
                     <g transform="translate(194, 152)">
-                      <circle
-                        cx="0"
-                        cy="0"
-                        r="25"
-                        fill="#bc4b45"
-                        stroke="#3b2f2f"
-                        strokeWidth="2.3"
-                      />
-                      <path
-                        d="M-12,-8 C-2,-18 16,-12 13,2 C10,15 -8,16 -13,5 C-16,-2 -4,-10 4,-5 C9,-1 5,7 -2,5"
-                        fill="none"
-                        stroke="#3b2f2f"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                      />
+                      <circle cx="0" cy="0" r="25" fill="#bc4b45" stroke="#3b2f2f" strokeWidth="2.3" />
+                      <path d="M-12,-8 C-2,-18 16,-12 13,2 C10,15 -8,16 -13,5 C-16,-2 -4,-10 4,-5 C9,-1 5,7 -2,5" fill="none" stroke="#3b2f2f" strokeWidth="2" strokeLinecap="round" />
                     </g>
-
-                    {/* Mawar Kertas 3 (Tengah Atas — Pink Lembut) */}
                     <g transform="translate(150, 134)">
-                      <circle
-                        cx="0"
-                        cy="0"
-                        r="27"
-                        fill="#f2acb4"
-                        stroke="#3b2f2f"
-                        strokeWidth="2.3"
-                      />
-                      <path
-                        d="M-14,-8 C-3,-20 16,-14 14,2 C12,16 -8,18 -14,6 C-18,-2 -6,-12 4,-6 C10,-2 6,8 -2,6"
-                        fill="none"
-                        stroke="#3b2f2f"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                      />
+                      <circle cx="0" cy="0" r="27" fill="#f2acb4" stroke="#3b2f2f" strokeWidth="2.3" />
+                      <path d="M-14,-8 C-3,-20 16,-14 14,2 C12,16 -8,18 -14,6 C-18,-2 -6,-12 4,-6 C10,-2 6,8 -2,6" fill="none" stroke="#3b2f2f" strokeWidth="2" strokeLinecap="round" />
                     </g>
-
-                    {/* Mawar Kertas 4 (Kiri Bawah — Pink Lembut) */}
                     <g transform="translate(124, 184)">
-                      <circle
-                        cx="0"
-                        cy="0"
-                        r="23"
-                        fill="#f4bac0"
-                        stroke="#3b2f2f"
-                        strokeWidth="2.2"
-                      />
-                      <path
-                        d="M-11,-6 C-2,-16 13,-10 11,2 C9,12 -6,13 -10,4 C-13,-2 -4,-8 3,-4"
-                        fill="none"
-                        stroke="#3b2f2f"
-                        strokeWidth="1.9"
-                        strokeLinecap="round"
-                      />
+                      <circle cx="0" cy="0" r="23" fill="#f4bac0" stroke="#3b2f2f" strokeWidth="2.2" />
+                      <path d="M-11,-6 C-2,-16 13,-10 11,2 C9,12 -6,13 -10,4 C-13,-2 -4,-8 3,-4" fill="none" stroke="#3b2f2f" strokeWidth="1.9" strokeLinecap="round" />
                     </g>
-
-                    {/* Mawar Kertas 5 (Kanan Bawah — Merah Bata Muda) */}
                     <g transform="translate(176, 184)">
-                      <circle
-                        cx="0"
-                        cy="0"
-                        r="23"
-                        fill="#d66963"
-                        stroke="#3b2f2f"
-                        strokeWidth="2.2"
-                      />
-                      <path
-                        d="M-11,-6 C-2,-16 13,-10 11,2 C9,12 -6,13 -10,4 C-13,-2 -4,-8 3,-4"
-                        fill="none"
-                        stroke="#3b2f2f"
-                        strokeWidth="1.9"
-                        strokeLinecap="round"
-                      />
+                      <circle cx="0" cy="0" r="23" fill="#d66963" stroke="#3b2f2f" strokeWidth="2.2" />
+                      <path d="M-11,-6 C-2,-16 13,-10 11,2 C9,12 -6,13 -10,4 C-13,-2 -4,-8 3,-4" fill="none" stroke="#3b2f2f" strokeWidth="1.9" strokeLinecap="round" />
                     </g>
 
-                    {/* Kertas Pembungkus Depan Buket */}
+                    {/* Kertas Pembungkus Depan + Pita */}
                     <path
                       d="M78,188 L150,218 L222,188 L178,308 Q150,318 122,308 Z"
                       fill="#edd7bc"
@@ -663,65 +660,64 @@ export const Stage3Letter: React.FC<Stage3LetterProps> = ({ onComplete }) => {
                       strokeWidth="2.5"
                       strokeLinejoin="round"
                     />
-                    <path
-                      d="M92,194 L150,224 L208,194"
-                      fill="none"
-                      stroke="#3b2f2f"
-                      strokeWidth="2"
-                    />
-
-                    {/* Pita Merah Bata Cantik */}
-                    <path
-                      d="M126,262 Q150,270 174,262 L171,274 Q150,282 129,274 Z"
-                      fill="#c84e4e"
-                      stroke="#3b2f2f"
-                      strokeWidth="2.2"
-                    />
-                    <path
-                      d="M150,268 C134,254 114,260 120,276 C126,284 142,276 150,270 Z"
-                      fill="#d96262"
-                      stroke="#3b2f2f"
-                      strokeWidth="2"
-                    />
-                    <path
-                      d="M150,268 C166,254 186,260 180,276 C174,284 158,276 150,270 Z"
-                      fill="#d96262"
-                      stroke="#3b2f2f"
-                      strokeWidth="2"
-                    />
-                    <path
-                      d="M146,274 L132,312 M154,274 L168,312"
-                      stroke="#c84e4e"
-                      strokeWidth="5"
-                      strokeLinecap="round"
-                    />
+                    <path d="M92,194 L150,224 L208,194" fill="none" stroke="#3b2f2f" strokeWidth="2" />
+                    <path d="M126,262 Q150,270 174,262 L171,274 Q150,282 129,274 Z" fill="#c84e4e" stroke="#3b2f2f" strokeWidth="2.2" />
+                    <path d="M150,268 C134,254 114,260 120,276 C126,284 142,276 150,270 Z" fill="#d96262" stroke="#3b2f2f" strokeWidth="2" />
+                    <path d="M150,268 C166,254 186,260 180,276 C174,284 158,276 150,270 Z" fill="#d96262" stroke="#3b2f2f" strokeWidth="2" />
+                    <path d="M146,274 L132,312 M154,274 L168,312" stroke="#c84e4e" strokeWidth="5" strokeLinecap="round" />
                   </svg>
-                </div>
+                </motion.div>
 
-                {/* Pesan hangat Kucing Punk + tombol cepat ke Tahap 4 */}
-                <KucingPunk
-                  message={APP_CONFIG.stage3.bouquetDialogue}
-                  pose="front"
-                  mood="warm"
-                  size="sm"
-                  bubblePosition="left"
-                />
+                {/* POLAROID 3D INTERAKTIF Kenangan 3.jpeg DI SEBELAH KANAN BUKET 2D */}
+                <AnimatePresence>
+                  {phase === 'polaroidReveal' && <InteractivePolaroid3D />}
+                </AnimatePresence>
+              </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    playPop();
-                    onComplete();
-                  }}
-                  className="sketch-btn bg-[#fff6e3] hover:bg-[#fcebd0] text-[#3b2f2f] text-sm sm:text-base font-bold px-5 py-2 cursor-pointer"
-                >
-                  {APP_CONFIG.stage3.continueFromBouquetLabel}
-                </button>
-              </motion.div>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
+              {/* Tombol Lanjut ke Stage 4 di bawah meja */}
+              <div className="min-h-[52px] flex items-center justify-center">
+                <AnimatePresence>
+                  {phase === 'polaroidReveal' && showContinueBtn && (
+                    <motion.button
+                      type="button"
+                      initial={{ opacity: 0, y: 12, scale: 0.94 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.45, ease: SMOOTH_EASE }}
+                      whileHover={{ scale: 1.03 }}
+                      whileTap={{ scale: 0.96 }}
+                      onClick={() => {
+                        playPop();
+                        onComplete();
+                      }}
+                      className="sketch-btn bg-[#fff6e3] hover:bg-[#fcebd0] text-[#3b2f2f] text-base sm:text-lg font-bold px-6 py-2.5 cursor-pointer"
+                    >
+                      Lanjut ke Kenangan Lainnya →
+                    </motion.button>
+                  )}
+                </AnimatePresence>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+
+      {/* Kucing Punk di pojok kiri-bawah meja */}
+      <motion.div
+        initial={{ y: -90, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ duration: 0.85, delay: 0.2, ease: SMOOTH_EASE }}
+        className="mt-24 lg:mt-0 lg:fixed lg:left-28 xl:left-36 lg:bottom-6 z-30 flex justify-center"
+      >
+        <KucingPunk
+          message={catMessage}
+          pose={catPose}
+          mood={catMood}
+          size="sm"
+          patrol={phase === 'envelope' || phase === 'reading'}
+          patrolRange={22}
+        />
+      </motion.div>
     </motion.section>
   );
 };
