@@ -269,6 +269,7 @@ export const Stage3Letter: React.FC<Stage3LetterProps> = ({ onComplete }) => {
                 transition={
                   phase === 'envelope'
                     ? {
+                        delay: 0.15,
                         duration: 1.25,
                         times: [0, 0.55, 1],
                         ease: SMOOTH_EASE,
