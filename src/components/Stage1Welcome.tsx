@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Volume2, Sparkles } from 'lucide-react';
 import { APP_CONFIG } from '../config/content';
 import { KucingPunk, type CatMood, type CatPose } from './KucingPunk';
+import { Stage1HeavenIllustrated } from './Stage1HeavenIllustrated';
 import { playMeow, playPaperFold, playPop } from '../utils/soundEffects';
 
 interface Stage1WelcomeProps {
@@ -10,91 +11,211 @@ interface Stage1WelcomeProps {
   onStartJourney: () => void;
 }
 
-// 0 = Adegan Pembuka Kejar Kecoa & Rem Mendadak, 1..4 = Langkah Interaktif, 5 = Membimbing ke kanan menuju Stage 2
+// 0 = Adegan Pembuka Kupu-Kupu & Kucing Punk Menerobos Awan Kanan -> Lari Jembatan ke Batu Kiri
+// 1..4 = Langkah Interaktif di Batu Paling Kiri (35%, 82%), 5 = Berjalan naik jembatan kembali ke kanan menuju Stage 2
 type WelcomeStep = 0 | 1 | 2 | 3 | 4 | 5;
-type ChaseSubPhase = 'chasing' | 'skidding' | 'noticing' | 'done';
+type ChaseSubPhase = 'waiting' | 'chasing' | 'skidding' | 'noticing' | 'done';
+
+interface BridgeWaypoint {
+  left: number;
+  top: number;
+  scale: number;
+  tiltDeg: number;
+}
+
+// 7 titik kontur jembatan batu dari Ujung Tangga Kanan Atas (keluar awan) -> Batu Depan (area merah)
+const BRIDGE_DESCEND_WAYPOINTS: BridgeWaypoint[] = [
+  { left: 87, top: 56, scale: 0.58, tiltDeg: -18 }, // 1. Ujung Tangga Kanan Atas (Keluar Awan)
+  { left: 81, top: 63, scale: 0.68, tiltDeg: -22 }, // 2. Tangga Kanan Turun
+  { left: 74, top: 68, scale: 0.75, tiltDeg: 10 },  // 3. Lembah Tengah Jembatan
+  { left: 64, top: 63, scale: 0.84, tiltDeg: -4 },  // 4. Puncak Lengkung Jembatan
+  { left: 53, top: 76, scale: 0.94, tiltDeg: -18 }, // 5. Tangga Kiri Turun
+  { left: 46, top: 86, scale: 1.02, tiltDeg: -6 },  // 6. Pelataran Batu Depan
+  { left: 41.5, top: 93.5, scale: 1.06, tiltDeg: 0 }, // 7. Titik Akhir — Batu Cobblestone Depan
+];
+
+function buildKeyframes(waypoints: BridgeWaypoint[], tiltScale = 0.45) {
+  return {
+    left: waypoints.map((p) => `${p.left}%`),
+    top: waypoints.map((p) => `${p.top}%`),
+    scale: waypoints.map((p) => p.scale),
+    rotate: waypoints.map((p) => Number((p.tiltDeg * tiltScale).toFixed(1))),
+  };
+}
+
+// Jalur kupu-kupu melayang anggun menyusuri jembatan lalu terus menjauh & menghilang ke arah kiri layar
+const BUTTERFLY_PATH_KF = {
+  left: ['87%', '79%', '68%', '55%', '38%', '16%', '-8%'],
+  top: ['54%', '56%', '60%', '56%', '64%', '60%', '52%'],
+  scale: [0.52, 0.64, 0.76, 0.86, 0.96, 1.02, 0.95],
+  rotate: [-10, 6, -12, 8, -10, 6, -8],
+};
+
+// Jalur lari Kucing Punk menyusuri 7 titik jembatan (kanan atas -> batu paling kiri)
+const CAT_DESCEND_KF = buildKeyframes(BRIDGE_DESCEND_WAYPOINTS, 0.42);
+// Jalur keluar Langkah 5: naik kembali menyusuri jembatan ke ujung kanan atas
+const CAT_EXIT_KF = buildKeyframes([...BRIDGE_DESCEND_WAYPOINTS].reverse(), 0.35);
+const CAT_FINAL_PT = BRIDGE_DESCEND_WAYPOINTS[BRIDGE_DESCEND_WAYPOINTS.length - 1];
 
 /**
- * Ilustrasi SVG Kecoa Kecil Hand-Drawn berwarna cokelat sketsa
- * dengan antena bergerak & 6 kaki mungil yang mengayuh cepat.
+ * Ilustrasi SVG Kupu-Kupu Surga Pastel (Biru-Lavender & Putih Keemasan)
+ * dengan garis tinta sketsa tipis dan kepakan sayap lembut.
  */
-const SketchCockroach: React.FC = () => (
-  <svg
-    viewBox="0 0 84 44"
-    className="w-16 h-9 sm:w-20 sm:h-10 overflow-visible drop-shadow-[0_3px_2px_rgba(59,47,47,0.18)]"
+const HeavenButterfly: React.FC = () => (
+  <motion.div
+    animate={{ y: [0, -7, 2, -5, 0] }}
+    transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
+    className="w-12 h-10 sm:w-14 sm:h-12 flex items-center justify-center drop-shadow-[0_4px_8px_rgba(148,136,196,0.35)]"
     aria-hidden="true"
   >
-    {/* 6 kaki mungil bergerak cepat berlawanan fase */}
-    <motion.g
-      stroke="#3b2517"
-      strokeWidth="1.9"
-      strokeLinecap="round"
-      animate={{ rotate: [-14, 14, -14] }}
-      transition={{ duration: 0.14, repeat: Infinity, ease: 'linear' }}
-      style={{ transformOrigin: '36px 26px' }}
-    >
-      <path d="M24,26 L18,38" />
-      <path d="M36,27 L34,39" />
-      <path d="M48,26 L53,38" />
-    </motion.g>
-    <motion.g
-      stroke="#3b2517"
-      strokeWidth="1.9"
-      strokeLinecap="round"
-      animate={{ rotate: [14, -14, 14] }}
-      transition={{ duration: 0.14, repeat: Infinity, ease: 'linear' }}
-      style={{ transformOrigin: '38px 26px' }}
-    >
-      <path d="M28,27 L25,39" />
-      <path d="M41,27 L43,39" />
-      <path d="M51,25 L59,36" />
-    </motion.g>
+    <svg viewBox="0 0 64 52" className="w-full h-full overflow-visible">
+      <defs>
+        <linearGradient id="butterflyWingTop" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#9fc5f8" />
+          <stop offset="55%" stopColor="#c9b4f2" />
+          <stop offset="100%" stopColor="#fff8e6" />
+        </linearGradient>
+        <linearGradient id="butterflyWingBottom" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#d9c6f7" />
+          <stop offset="65%" stopColor="#fff3d6" />
+          <stop offset="100%" stopColor="#fce4b8" />
+        </linearGradient>
+      </defs>
 
-    {/* Antena panjang bergoyang panik */}
-    <motion.g
-      fill="none"
-      stroke="#3b2517"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      animate={{ rotate: [-8, 10, -8] }}
-      transition={{ duration: 0.22, repeat: Infinity, ease: 'easeInOut' }}
-      style={{ transformOrigin: '56px 20px' }}
-    >
-      <path d="M57,18 C66,8 74,7 82,11" />
-      <path d="M58,21 C68,18 75,20 82,25" />
-    </motion.g>
+      {/* Sayap Kiri mengepak lembut */}
+      <motion.g
+        style={{ transformOrigin: '32px 26px' }}
+        animate={{ scaleX: [1, 0.28, 1] }}
+        transition={{ duration: 0.32, repeat: Infinity, ease: 'easeInOut' }}
+      >
+        <path
+          d="M31 24 C20 6 4 8 6 22 C8 30 20 31 30 28 Z"
+          fill="url(#butterflyWingTop)"
+          stroke="#4c3d46"
+          strokeWidth="1.4"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M30 28 C18 30 10 42 19 46 C26 48 30 38 31 31 Z"
+          fill="url(#butterflyWingBottom)"
+          stroke="#4c3d46"
+          strokeWidth="1.3"
+          strokeLinejoin="round"
+        />
+        <circle cx="17" cy="19" r="2.2" fill="#fffdf6" opacity="0.9" />
+        <circle cx="21" cy="39" r="1.5" fill="#fffdf6" opacity="0.85" />
+      </motion.g>
 
-    {/* Badan oval cokelat sketsa + segmen sayap */}
-    <ellipse
-      cx="36"
-      cy="22"
-      rx="20"
-      ry="9.5"
-      fill="#7a492b"
-      stroke="#3b2517"
-      strokeWidth="2.2"
-    />
-    <path
-      d="M28,14 C31,20 31,24 28,30 M38,13 C41,20 41,24 38,31"
-      fill="none"
-      stroke="#53301b"
-      strokeWidth="1.4"
-      strokeLinecap="round"
-    />
-    {/* Kepala kecil kecoa */}
-    <ellipse
-      cx="55"
-      cy="21"
-      rx="6"
-      ry="5.2"
-      fill="#5e361e"
-      stroke="#3b2517"
-      strokeWidth="2"
-    />
-    {/* Mata mungil panik */}
-    <circle cx="57.5" cy="19.5" r="1.4" fill="#fffaf2" />
-  </svg>
+      {/* Sayap Kanan mengepak lembut */}
+      <motion.g
+        style={{ transformOrigin: '32px 26px' }}
+        animate={{ scaleX: [1, 0.28, 1] }}
+        transition={{ duration: 0.32, repeat: Infinity, ease: 'easeInOut' }}
+      >
+        <path
+          d="M33 24 C44 6 60 8 58 22 C56 30 44 31 34 28 Z"
+          fill="url(#butterflyWingTop)"
+          stroke="#4c3d46"
+          strokeWidth="1.4"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M34 28 C46 30 54 42 45 46 C38 48 34 38 33 31 Z"
+          fill="url(#butterflyWingBottom)"
+          stroke="#4c3d46"
+          strokeWidth="1.3"
+          strokeLinejoin="round"
+        />
+        <circle cx="47" cy="19" r="2.2" fill="#fffdf6" opacity="0.9" />
+        <circle cx="43" cy="39" r="1.5" fill="#fffdf6" opacity="0.85" />
+      </motion.g>
+
+      {/* Tubuh & Antena Mungil */}
+      <ellipse cx="32" cy="28" rx="2.3" ry="9" fill="#5e4c59" />
+      <path
+        d="M31 20 Q27 11 23 11 M33 20 Q37 11 41 11"
+        fill="none"
+        stroke="#5e4c59"
+        strokeWidth="1.3"
+        strokeLinecap="round"
+      />
+    </svg>
+  </motion.div>
 );
+
+/**
+ * Efek ledakan kepulan awan kecil berhamburan (Cloud Puff Burst)
+ * saat Kucing Punk menerobos keluar dari balik awan ujung tangga kanan atas.
+ */
+const CloudPuffBurst: React.FC = () => {
+  const puffs = [
+    { dx: -44, dy: -26, r: 16, delay: 0 },
+    { dx: -26, dy: -42, r: 13, delay: 0.03 },
+    { dx: 8, dy: -46, r: 15, delay: 0.02 },
+    { dx: 34, dy: -30, r: 14, delay: 0.05 },
+    { dx: 46, dy: -4, r: 17, delay: 0.04 },
+    { dx: 30, dy: 24, r: 13, delay: 0.06 },
+    { dx: -10, dy: 28, r: 15, delay: 0.04 },
+    { dx: -42, dy: 14, r: 14, delay: 0.03 },
+    { dx: -54, dy: -6, r: 12, delay: 0.07 },
+    { dx: 18, dy: -18, r: 11, delay: 0.01 },
+  ];
+
+  const motes = [
+    { dx: -56, dy: -36, delay: 0.04 },
+    { dx: -16, dy: -54, delay: 0.06 },
+    { dx: 42, dy: -40, delay: 0.05 },
+    { dx: 54, dy: 12, delay: 0.08 },
+    { dx: -38, dy: 30, delay: 0.07 },
+    { dx: 14, dy: 38, delay: 0.09 },
+  ];
+
+  return (
+    <div
+      style={{ left: '87%', top: '56%' }}
+      className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 z-30"
+      aria-hidden="true"
+    >
+      <svg viewBox="-80 -80 160 160" className="w-36 h-36 overflow-visible">
+        {puffs.map((p, idx) => (
+          <motion.circle
+            key={idx}
+            cx={0}
+            cy={0}
+            r={p.r}
+            fill="#fffdf6"
+            stroke="#c9cde0"
+            strokeWidth="1.5"
+            initial={{ x: 0, y: 0, scale: 0.4, opacity: 1 }}
+            animate={{
+              x: p.dx,
+              y: p.dy,
+              scale: 1.5,
+              opacity: 0,
+            }}
+            transition={{
+              duration: 0.9,
+              delay: p.delay,
+              ease: [0.16, 1, 0.3, 1],
+            }}
+          />
+        ))}
+        {motes.map((m, idx) => (
+          <motion.circle
+            key={`mote-${idx}`}
+            cx={0}
+            cy={0}
+            r={3.2}
+            fill="#fff4c4"
+            initial={{ x: 0, y: 0, scale: 0.5, opacity: 1 }}
+            animate={{ x: m.dx, y: m.dy, scale: 1.4, opacity: 0 }}
+            transition={{ duration: 0.85, delay: m.delay, ease: 'easeOut' }}
+          />
+        ))}
+      </svg>
+    </div>
+  );
+};
 
 /**
  * 3 Kepulan debu sketsa kecil di telapak kaki Kucing Punk saat mengerem mendadak.
@@ -137,13 +258,13 @@ const SkidDustPuffs: React.FC = () => (
 
 /**
  * Garis-garis siluet hembusan angin sketsa (SVG wind gusts)
- * yang berhembus lembut dari kanan ke kiri saat Polaroid datang / pergi.
+ * yang berhembus lembut dari kiri ke kanan saat Polaroid datang / pergi.
  */
 const WindGustLines: React.FC<{ gustKey: number }> = ({ gustKey }) => (
   <motion.svg
     key={gustKey}
     viewBox="0 0 900 260"
-    className="pointer-events-none fixed inset-x-0 top-1/4 w-full max-w-5xl mx-auto h-52 sm:h-64 z-20 overflow-visible"
+    className="pointer-events-none fixed inset-x-0 top-1/4 w-full max-w-5xl mx-auto h-52 sm:h-64 z-20 overflow-visible -scale-x-100"
     aria-hidden="true"
     initial={{ opacity: 0 }}
     animate={{ opacity: [0, 0.85, 0.85, 0] }}
@@ -188,45 +309,64 @@ export const Stage1Welcome: React.FC<Stage1WelcomeProps> = ({
   onStartJourney,
 }) => {
   const [step, setStep] = useState<WelcomeStep>(0);
-  const [chaseSubPhase, setChaseSubPhase] = useState<ChaseSubPhase>('chasing');
-  const [showCockroach, setShowCockroach] = useState(true);
+  const [chaseSubPhase, setChaseSubPhase] = useState<ChaseSubPhase>('waiting');
+  const [showButterfly, setShowButterfly] = useState(true);
+  const [showCloudBurst, setShowCloudBurst] = useState(false);
   const [step1ButtonReady, setStep1ButtonReady] = useState(false);
   const [step2Landed, setStep2Landed] = useState(false);
   const [step2ButtonReady, setStep2ButtonReady] = useState(false);
   const [windGustKey, setWindGustKey] = useState(0);
+  const [isCloudVeilExiting, setIsCloudVeilExiting] = useState(false);
 
   const dialogues = APP_CONFIG.stage1.dialogues;
+  const greetingDialogue = dialogues[0].replace(/kecoa/gi, 'kupu-kupu');
 
-  // FASE 0: Timeline Kejar Kecoa (2.8s) -> Jeda Reaksi Sadar Ada Adis (0.7s) -> Masuk Langkah 1 (3.5s)
+  // FASE 0: Kupu-kupu keluar lebih dulu & terbang menjauh hilang ke kiri (0.0s..2.8s)
+  // -> Kucing Punk menerobos awan kanan + Cloud Puff Burst (0.55s)
+  // -> Lari menuruni 7 titik jembatan (0.55s..2.75s) -> Rem di batu depan (2.75s) -> Sadar Adis (3.15s) -> Sapaan (3.55s)
   useEffect(() => {
     setStep(0);
-    setChaseSubPhase('chasing');
-    setShowCockroach(true);
+    setChaseSubPhase('waiting');
+    setShowButterfly(true);
+    setShowCloudBurst(false);
 
-    // 1.70s: Kucing Punk tiba di tengah layar (x: 0) & mengerem mendadak + debu, sambil melihat kecoa kabur ke kanan
+    // 0.55s: Kucing Punk menerobos keluar dari awan kanan atas + ledakan kepulan awan
+    const burstTimer = window.setTimeout(() => {
+      setShowCloudBurst(true);
+      setChaseSubPhase('chasing');
+    }, 550);
+
+    // 1.55s: Kepulan awan selesai memudar
+    const burstEndTimer = window.setTimeout(() => {
+      setShowCloudBurst(false);
+    }, 1550);
+
+    // 2.85s: Kupu-kupu sudah terbang menjauh keluar & menghilang ke arah kiri layar
+    const butterflyExitTimer = window.setTimeout(() => {
+      setShowButterfly(false);
+    }, 2850);
+
+    // 2.75s: Kucing Punk tiba di batu cobblestone depan (41.5%, 93.5%) & mengerem halus
     const skidTimer = window.setTimeout(() => {
       setChaseSubPhase('skidding');
-    }, 1700);
+    }, 2750);
 
-    // 2.80s: Kecoa keluar sepenuhnya di kanan layar
-    const cockroachExitTimer = window.setTimeout(() => {
-      setShowCockroach(false);
-    }, 2800);
-
-    // 3.05s: Kucing Punk menoleh ke depan dan kaget sadar ada Adis di layar (mood="alert")
+    // 3.15s: Kucing Punk menoleh ke depan & sadar ada Adis
     const noticeTimer = window.setTimeout(() => {
       setChaseSubPhase('noticing');
-    }, 3050);
+    }, 3150);
 
-    // 3.50s (0.7s setelah kecoa keluar): Munculkan judul "Hai, Adis ✨" + bubble perkenalan (Langkah 1)
+    // 3.55s: Munculkan judul "Hai, Adis ✨" + bubble sapaan (Langkah 1)
     const introTimer = window.setTimeout(() => {
       setChaseSubPhase('done');
       setStep(1);
-    }, 3500);
+    }, 3550);
 
     return () => {
+      window.clearTimeout(burstTimer);
+      window.clearTimeout(burstEndTimer);
+      window.clearTimeout(butterflyExitTimer);
       window.clearTimeout(skidTimer);
-      window.clearTimeout(cockroachExitTimer);
       window.clearTimeout(noticeTimer);
       window.clearTimeout(introTimer);
     };
@@ -236,12 +376,12 @@ export const Stage1Welcome: React.FC<Stage1WelcomeProps> = ({
   useEffect(() => {
     if (step !== 1) return;
     setStep1ButtonReady(false);
-    const typeDurationMs = dialogues[0].length * 24 + 450;
+    const typeDurationMs = greetingDialogue.length * 24 + 450;
     const timer = window.setTimeout(() => {
       setStep1ButtonReady(true);
     }, typeDurationMs);
     return () => window.clearTimeout(timer);
-  }, [step, dialogues]);
+  }, [step, greetingDialogue]);
 
   // Langkah 2: Setelah Polaroid mendarat (~900ms), Kucing Punk bereaksi; setelah ketikan selesai, muncul tombol "Selanjutnya →"
   useEffect(() => {
@@ -296,13 +436,20 @@ export const Stage1Welcome: React.FC<Stage1WelcomeProps> = ({
     setStep(4);
   }, [step]);
 
-  // Langkah 5: Jeda 0.3 detik, lalu Kucing Punk berjalan santai ke kanan (2.4 detik) -> pindah ke Stage 2
+  // Langkah 5: Kucing Punk berjalan naik tangga jembatan -> 2.1s: Zoom-In halus (1 -> 1.25) ke ujung tangga (84% 58%)
+  // + pemicu Cloud-Parting Transition langsung (swap ke Stage 2 di +0.44s di balik belahan awan)
   useEffect(() => {
     if (step !== 5) return;
-    const timer = window.setTimeout(() => {
+    setIsCloudVeilExiting(false);
+
+    const zoomAndCloudTimer = window.setTimeout(() => {
+      setIsCloudVeilExiting(true);
       onStartJourney();
-    }, 2700);
-    return () => window.clearTimeout(timer);
+    }, 2100);
+
+    return () => {
+      window.clearTimeout(zoomAndCloudTimer);
+    };
   }, [step, onStartJourney]);
 
   const handleStart = () => {
@@ -317,7 +464,7 @@ export const Stage1Welcome: React.FC<Stage1WelcomeProps> = ({
     step === 0
       ? undefined
       : step === 1
-        ? dialogues[0]
+        ? greetingDialogue
         : step === 2
           ? step2Landed
             ? dialogues[1]
@@ -328,14 +475,19 @@ export const Stage1Welcome: React.FC<Stage1WelcomeProps> = ({
               ? dialogues[3]
               : APP_CONFIG.stage1.leadOutDialogue;
 
+  const isRunningLeft =
+    step === 0 && (chaseSubPhase === 'chasing' || chaseSubPhase === 'skidding');
+
   const currentPose: CatPose =
     step === 0
-      ? chaseSubPhase === 'skidding'
+      ? isRunningLeft
         ? 'lookRight'
         : 'front'
       : step === 2 && step2Landed
         ? 'lookRight'
-        : 'front';
+        : step === 5
+          ? 'lookRight'
+          : 'front';
 
   const currentMood: CatMood =
     step === 0
@@ -368,22 +520,32 @@ export const Stage1Welcome: React.FC<Stage1WelcomeProps> = ({
 
   return (
     <motion.section
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
+      initial={{ opacity: 0, scale: 1 }}
+      animate={
+        isCloudVeilExiting
+          ? { opacity: 1, scale: 1.25 }
+          : { opacity: 1, scale: 1 }
+      }
       exit={{
-        x: '-100vw',
         opacity: 0,
-        transition: { duration: 0.65, ease: 'easeInOut' },
+        transition: { duration: 0.05 },
       }}
-      transition={{ duration: 0.25, ease: 'easeOut' }}
-      style={{ transformOrigin: 'left center' }}
-      className="relative z-10 min-h-screen w-full flex flex-col items-center justify-center px-4 pt-20 pb-12 overflow-hidden"
+      transition={
+        isCloudVeilExiting
+          ? { duration: 0.78, ease: 'easeInOut' }
+          : { duration: 0.25, ease: 'easeOut' }
+      }
+      style={{ transformOrigin: '84% 58%' }}
+      className="relative z-10 min-h-screen w-full flex flex-col items-center justify-between px-4 pt-16 pb-8 overflow-hidden will-change-transform"
     >
+      {/* Latar Belakang Ilustrasi Surga & Jembatan Batu Statis (tanpa cursor parallax agar pijakan presisi) */}
+      <Stage1HeavenIllustrated />
+
       {/* Efek Garis Siluet Hembusan Angin saat Langkah 2 & 3 */}
       {windGustKey > 0 && <WindGustLines gustKey={windGustKey} />}
 
       {/* Judul pembuka — TERSEMBUNYI selama Fase 0 dan saat membimbing keluar (Langkah 5) */}
-      <div className="relative z-20 text-center mb-6 min-h-[86px] flex flex-col items-center justify-center">
+      <div className="relative z-20 text-center min-h-[86px] flex flex-col items-center justify-center">
         <AnimatePresence>
           {step >= 1 && step <= 4 && (
             <motion.div
@@ -393,10 +555,10 @@ export const Stage1Welcome: React.FC<Stage1WelcomeProps> = ({
               transition={{ type: 'spring', stiffness: 260, damping: 18 }}
               className="flex flex-col items-center"
             >
-              <span className="inline-block text-xs sm:text-sm tracking-widest uppercase text-[#9c6b53] bg-[#f8e7d5]/80 px-3 py-1 rounded-full border border-[#3b2f2f]/20 mb-2">
+              <span className="inline-block text-xs sm:text-sm tracking-widest uppercase text-[#9c6b53] bg-[#fffaf2]/90 backdrop-blur-xs px-3 py-1 rounded-full border border-[#3b2f2f]/20 mb-2 shadow-xs">
                 Catatan Kecil Untuk {APP_CONFIG.recipientName}
               </span>
-              <h1 className="font-caveat text-4xl sm:text-5xl font-bold text-[#3b2f2f]">
+              <h1 className="font-caveat text-4xl sm:text-5xl font-bold text-[#3b2f2f] drop-shadow-[0_2px_8px_rgba(255,250,240,0.85)]">
                 Hai, {APP_CONFIG.recipientName} ✨
               </h1>
             </motion.div>
@@ -404,98 +566,160 @@ export const Stage1Welcome: React.FC<Stage1WelcomeProps> = ({
         </AnimatePresence>
       </div>
 
-      {/* Panggung Utama: Adegan Kejar Kecoa + Kucing Punk + Polaroid 3D */}
-      <div className="relative w-full max-w-5xl flex flex-col lg:flex-row items-center justify-center pt-28 sm:pt-32 min-h-[340px] sm:min-h-[370px]">
-        {/* Kecoa Kecil berlari melintasi layar dari kiri (-52vw) hingga keluar kanan (+55vw) selama 2.8 detik */}
-        {showCockroach && (
+      {/* ================================================================== */}
+      {/* LAPISAN JEMBATAN BATU (KOORDINAT PERSEN 1:1 DENGAN ILUSTRASI LATAR)*/}
+      {/* Kupu-kupu & Kucing Punk muncul dari awan kanan atas -> batu kiri   */}
+      {/* ================================================================== */}
+      <div className="pointer-events-none fixed inset-0 z-10 overflow-hidden">
+        {/* 1. Kupu-Kupu Surga Pastel: muncul lebih dulu dari awan kanan atas -> terus menjauh & menghilang ke kiri */}
+        {showButterfly && (
           <motion.div
-            initial={{ x: '-52vw', y: 68 }}
-            animate={{ x: '55vw', y: 68 }}
-            transition={{ duration: 2.8, ease: 'linear' }}
-            className="pointer-events-none absolute z-20 left-1/2 -translate-x-1/2"
+            initial={{
+              left: BUTTERFLY_PATH_KF.left[0],
+              top: BUTTERFLY_PATH_KF.top[0],
+              scale: BUTTERFLY_PATH_KF.scale[0],
+              rotate: BUTTERFLY_PATH_KF.rotate[0],
+              opacity: 0,
+            }}
+            animate={{
+              left: BUTTERFLY_PATH_KF.left,
+              top: BUTTERFLY_PATH_KF.top,
+              scale: BUTTERFLY_PATH_KF.scale,
+              rotate: BUTTERFLY_PATH_KF.rotate,
+              opacity: [0, 1, 1, 1, 1, 0.85, 0],
+            }}
+            transition={{ duration: 2.8, ease: 'easeInOut' }}
+            style={{ transformOrigin: 'center center' }}
+            className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 z-20 will-change-transform"
           >
-            <SketchCockroach />
+            <HeavenButterfly />
           </motion.div>
         )}
 
-        {/* Maskot Kucing Punk: lari kejar kecoa -> rem di tengah -> di akhir Stage 1 berjalan santai ke kanan (2.4s) */}
+        {/* 2. Efek Ledakan Kepulan Awan Berhamburan saat Kucing Punk Menerobos Awan Kanan Atas */}
+        {showCloudBurst && <CloudPuffBurst />}
+
+        {/* 3. Maskot Kucing Punk: menerobos awan kanan (87%,56%) -> lari 7 titik jembatan -> berhenti manis di batu kiri (35%,82%) */}
         <motion.div
-          initial={{ x: '-62vw', rotate: 4 }}
+          initial={{
+            left: CAT_DESCEND_KF.left[0],
+            top: CAT_DESCEND_KF.top[0],
+            scale: CAT_DESCEND_KF.scale[0],
+            rotate: CAT_DESCEND_KF.rotate[0],
+            opacity: 0,
+          }}
           animate={
             step === 5
-              ? { x: '56vw', rotate: 0 }
-              : chaseSubPhase === 'chasing'
-                ? { x: 0, rotate: 4 }
-                : chaseSubPhase === 'skidding'
-                  ? { x: [0, 14, 0], rotate: [4, -14, 3, 0] }
-                  : { x: 0, rotate: 0 }
+              ? {
+                  left: CAT_EXIT_KF.left,
+                  top: CAT_EXIT_KF.top,
+                  scale: CAT_EXIT_KF.scale,
+                  rotate: CAT_EXIT_KF.rotate,
+                  opacity: [1, 1, 1, 1, 1, 0.85, 0],
+                }
+              : chaseSubPhase === 'waiting'
+                ? {
+                    left: CAT_DESCEND_KF.left[0],
+                    top: CAT_DESCEND_KF.top[0],
+                    scale: 0.45,
+                    rotate: CAT_DESCEND_KF.rotate[0],
+                    opacity: 0,
+                  }
+                : chaseSubPhase === 'chasing'
+                  ? {
+                      left: CAT_DESCEND_KF.left,
+                      top: CAT_DESCEND_KF.top,
+                      scale: CAT_DESCEND_KF.scale,
+                      rotate: CAT_DESCEND_KF.rotate,
+                      opacity: [0, 1, 1, 1, 1, 1, 1],
+                    }
+                  : chaseSubPhase === 'skidding'
+                    ? {
+                        left: `${CAT_FINAL_PT.left}%`,
+                        top: `${CAT_FINAL_PT.top}%`,
+                        scale: CAT_FINAL_PT.scale,
+                        rotate: [10, -7, 3, 0],
+                        opacity: 1,
+                      }
+                    : {
+                        left: `${CAT_FINAL_PT.left}%`,
+                        top: `${CAT_FINAL_PT.top}%`,
+                        scale: CAT_FINAL_PT.scale,
+                        rotate: 0,
+                        opacity: 1,
+                      }
           }
           transition={
             step === 5
               ? {
-                  x: { delay: 0.3, duration: 2.4, ease: 'easeInOut' },
-                  rotate: { duration: 0.2 },
+                  delay: 0.25,
+                  duration: 2.4,
+                  ease: 'easeInOut',
                 }
               : chaseSubPhase === 'chasing'
                 ? {
-                    x: {
-                      duration: 1.7,
-                      ease: 'easeOut',
-                    },
-                    rotate: { duration: 0.2 },
+                    duration: 2.2,
+                    ease: 'easeInOut',
                   }
                 : chaseSubPhase === 'skidding'
-                  ? { duration: 0.45, ease: 'easeOut' }
-                  : { duration: 0.3 }
+                  ? { duration: 0.4, ease: 'easeOut' }
+                  : { duration: 0.35, ease: 'easeOut' }
           }
-          className="relative z-10 my-2"
+          style={{ transformOrigin: 'bottom center' }}
+          className="pointer-events-auto absolute -translate-x-1/2 -translate-y-full z-20 will-change-transform"
         >
-          <KucingPunk
-            message={currentMessage}
-            pose={currentPose}
-            mood={currentMood}
-            size="lg"
-            walkIn={false}
-            isRunning={chaseSubPhase === 'chasing'}
-            forceWalk={step === 5}
-            patrol={step >= 1 && step <= 4}
-            onBubbleClick={handleBubbleClick}
-            bubbleHint={bubbleHint}
-          />
+          {/* Flip horizontal (scaleX: -1) HANYA saat lari ke kiri (tidak ada bubble teks agar teks tidak terbalik) */}
+          <div style={{ transform: isRunningLeft ? 'scaleX(-1)' : undefined }}>
+            <KucingPunk
+              message={currentMessage}
+              pose={currentPose}
+              mood={currentMood}
+              size="md"
+              walkIn={false}
+              isRunning={chaseSubPhase === 'chasing'}
+              forceWalk={step === 5}
+              patrol={false}
+              onBubbleClick={handleBubbleClick}
+              bubbleHint={bubbleHint}
+            />
+          </div>
 
-          {/* Kepulan debu sketsa di telapak kaki saat mengerem mendadak */}
+          {/* Kepulan debu sketsa di telapak kaki saat mengerem halus di batu paling kiri */}
           {chaseSubPhase === 'skidding' && (
-            <div className="pointer-events-none absolute -bottom-1 right-0 z-20">
+            <div className="pointer-events-none absolute -bottom-1 -left-4 z-20 -scale-x-100">
               <SkidDustPuffs />
             </div>
           )}
         </motion.div>
+      </div>
 
-        {/* ================================================================ */}
-        {/* FOTO POLAROID 3D KUCING PUNK TERHEMPAS ANGIN (LANGKAH 2 & 3)     */}
-        {/* ================================================================ */}
+      {/* ================================================================ */}
+      {/* FOTO POLAROID 3D KUCING PUNK TERHEMPAS ANGIN (LANGKAH 2 & 3)     */}
+      {/* Diposisikan di sisi kanan agar seimbang dengan Kucing Punk di batu kiri */}
+      {/* ================================================================ */}
+      <div className="relative z-20 w-full max-w-5xl flex-1 flex items-center justify-end pointer-events-none">
         <AnimatePresence>
           {step === 2 && (
             <motion.div
               key="kucing-punk-polaroid"
               initial={{
-                x: 560,
+                x: -720,
                 y: -90,
-                rotateZ: 28,
+                rotateZ: -28,
                 scale: 0.72,
                 opacity: 0,
               }}
               animate={{
                 x: 0,
                 y: [0, -8, 0],
-                rotateZ: 6,
+                rotateZ: 5,
                 scale: 1,
                 opacity: 1,
               }}
               exit={{
-                x: -720,
+                x: 640,
                 y: -95,
-                rotateZ: -34,
+                rotateZ: 34,
                 scale: 0.68,
                 opacity: 0,
                 transition: { duration: 1.05, ease: [0.4, 0, 0.2, 1] },
@@ -513,20 +737,20 @@ export const Stage1Welcome: React.FC<Stage1WelcomeProps> = ({
                 },
               }}
               style={{ perspective: '1000px' }}
-              className="mt-4 lg:mt-0 lg:absolute lg:right-2 xl:right-6 lg:top-0 z-20"
+              className="pointer-events-auto mr-2 sm:mr-8 lg:mr-14 z-20"
             >
               {/* Inner 3D Card yang berputar 360° memperlihatkan sisi belakang & depan */}
               <motion.div
-                initial={{ rotateY: 360, rotateX: 16 }}
+                initial={{ rotateY: -360, rotateX: 16 }}
                 animate={{ rotateY: 0, rotateX: 0 }}
                 exit={{
-                  rotateY: -300,
+                  rotateY: 300,
                   rotateX: -12,
                   transition: { duration: 1.0, ease: 'easeIn' },
                 }}
                 transition={{ duration: 1.15, ease: [0.22, 1, 0.36, 1] }}
                 style={{ transformStyle: 'preserve-3d' }}
-                className="relative w-60 sm:w-68"
+                className="relative w-56 sm:w-64"
               >
                 {/* SISI DEPAN POLAROID */}
                 <div
@@ -575,24 +799,25 @@ export const Stage1Welcome: React.FC<Stage1WelcomeProps> = ({
         </AnimatePresence>
       </div>
 
-      {/* Pengingat earphone kecil khusus di Langkah 4 */}
-      <AnimatePresence>
-        {step === 4 && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.92 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.35 }}
-            className="mt-2 mb-3 flex items-center gap-2 text-xs sm:text-sm text-[#7a5a4e] bg-[#fffaf2] px-3.5 py-1.5 rounded-full border border-dashed border-[#b08d7b]"
-          >
-            <Volume2 className="w-4 h-4 text-[#c96b6b] shrink-0" />
-            <span>Disarankan pakai earphone & nyalakan volume ya 🎧</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Pengingat earphone & Area Tombol Aksi Bertahap di Bawah Layar (z-30) */}
+      <div className="relative z-30 flex flex-col items-center justify-center">
+        <AnimatePresence>
+          {step === 4 && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.92 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.35 }}
+              className="mb-3 flex items-center gap-2 text-xs sm:text-sm text-[#7a5a4e] bg-[#fffaf2]/95 px-3.5 py-1.5 rounded-full border border-dashed border-[#b08d7b] shadow-xs"
+            >
+              <Volume2 className="w-4 h-4 text-[#c96b6b] shrink-0" />
+              <span>Disarankan pakai earphone & nyalakan volume ya 🎧</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-      {/* Area Tombol Aksi Bertahap (Tersembunyi selama Fase 0) */}
-      <div className="mt-4 min-h-[72px] flex flex-col items-center justify-center gap-3">
+        {/* Area Tombol Aksi Bertahap (Tersembunyi selama Fase 0) */}
+        <div className="min-h-[72px] flex flex-col items-center justify-center gap-3">
         <AnimatePresence mode="wait">
           {step === 1 && step1ButtonReady && (
             <motion.button
@@ -673,6 +898,7 @@ export const Stage1Welcome: React.FC<Stage1WelcomeProps> = ({
             ))}
           </motion.div>
         )}
+        </div>
       </div>
     </motion.section>
   );

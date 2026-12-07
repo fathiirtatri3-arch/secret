@@ -5,6 +5,7 @@ import { parseLrc, getActiveLyric, type LyricLine } from './utils/lrcParser';
 import { setSoundEffectsMuted, stopPhoneRing } from './utils/soundEffects';
 import { SketchDoodles } from './components/SketchDoodles';
 import { FloatingMusicPlayer } from './components/FloatingMusicPlayer';
+import { CloudPartingOverlay } from './components/CloudPartingOverlay';
 import { Stage1Welcome } from './components/Stage1Welcome';
 import { Stage2Password } from './components/Stage2Password';
 import { Stage3Letter } from './components/Stage3Letter';
@@ -20,6 +21,7 @@ export const App: React.FC = () => {
   const [lyrics, setLyrics] = useState<LyricLine[]>([]);
   const [hasLyricsLoaded, setHasLyricsLoaded] = useState(false);
   const [activeLyric, setActiveLyric] = useState<LyricLine | null>(null);
+  const [isCloudParting, setIsCloudParting] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -94,11 +96,20 @@ export const App: React.FC = () => {
     }
   }, [isMuted]);
 
-  // Berpindah ke Stage 2 setelah Kucing Punk selesai berjalan keluar ke kanan
+  // Berpindah ke Stage 2 lewat Tirai Awan Kiri-Kanan:
+  // 0.00s-0.78s awan kiri & kanan menutup normal -> 0.82s ganti ke Stage 2 di balik awan -> 0.96s-1.82s awan membuka kembali
   const handleStartJourney = useCallback(() => {
     handleStartBgm();
-    setStage(2);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setIsCloudParting(true);
+
+    window.setTimeout(() => {
+      setStage(2);
+      window.scrollTo({ top: 0 });
+    }, 820);
+
+    window.setTimeout(() => {
+      setIsCloudParting(false);
+    }, 1920);
   }, [handleStartBgm]);
 
   const handleToggleMute = useCallback(() => {
@@ -132,6 +143,9 @@ export const App: React.FC = () => {
 
       {/* Ornamen Coretan Tangan Latar Belakang */}
       <SketchDoodles />
+
+      {/* Transisi Menembus Gumpalan Awan Berlapis (Stage 1 -> Stage 2) */}
+      {isCloudParting && <CloudPartingOverlay />}
 
       {/* Floating Music Player & Lirik Real-Time (Lirik tampil khusus di Tahap 3 & 4) */}
       <FloatingMusicPlayer
