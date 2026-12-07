@@ -152,6 +152,19 @@ function createMoonSketchTexture(): THREE.CanvasTexture {
 }
 
 /**
+ * Pre-compile seluruh shader & material saat mount pertama agar animasi 60fps mulus tanpa stutter.
+ */
+const ScenePrewarmer: React.FC = () => {
+  const { gl, scene, camera } = useThree();
+
+  useEffect(() => {
+    gl.compile(scene, camera);
+  }, [gl, scene, camera]);
+
+  return null;
+};
+
+/**
  * Interactive Camera Parallax 3D mengikuti kursor mouse secara halus.
  */
 const ParallaxCameraRig: React.FC<{
@@ -805,6 +818,7 @@ export const Stage3Room3D: React.FC = () => {
           shadow-bias={-0.0005}
         />
 
+        <ScenePrewarmer />
         <ParallaxCameraRig mouseRef={mouseRef} />
 
         {/* Arsitektur Kamar, Meja Kayu & 3 Set Properti Detail (0 vas bunga!) */}
@@ -813,9 +827,11 @@ export const Stage3Room3D: React.FC = () => {
         <HardcoverBooksAndLamp />
         <TeacupAndPencilHolder />
 
-        {/* ContactShadows halus di permukaan meja agar seluruh properti menapak realistis */}
+        {/* ContactShadows halus di permukaan meja (di-bake sekali saja saat mount untuk 60fps stabil) */}
         <ContactShadows
           position={[0, -0.675, 0.1]}
+          frames={1}
+          resolution={512}
           opacity={0.32}
           scale={11}
           blur={2.1}

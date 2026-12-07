@@ -1,22 +1,138 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { PhoneIncoming, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, PhoneIncoming, X } from 'lucide-react';
 import { APP_CONFIG, type PolaroidMemory } from '../config/content';
 import { KucingPunk } from './KucingPunk';
-import { startPhoneRing, stopPhoneRing, playPop } from '../utils/soundEffects';
+import { Stage4PicnicIllustrated } from './Stage4PicnicIllustrated';
+import {
+  startPhoneRing,
+  stopPhoneRing,
+  playPaperFold,
+  playPop,
+} from '../utils/soundEffects';
 
 interface Stage4PolaroidProps {
   onAnswerCall: () => void;
 }
 
+const SMOOTH_EASE = [0.22, 1, 0.36, 1] as const;
+
+// Posisi & sudut miring alami untuk tumpukan 5 kartu Polaroid acak (depth 0 = paling depan -> depth 4 = paling belakang)
+const STACK_SLOTS = [
+  {
+    x: 0,
+    y: 0,
+    rotate: -1.5,
+    scale: 1,
+    zIndex: 50,
+    shadow: '0 16px 30px rgba(64, 42, 28, 0.32)',
+  },
+  {
+    x: 10,
+    y: 6,
+    rotate: 6,
+    scale: 0.98,
+    zIndex: 40,
+    shadow: '0 12px 22px rgba(64, 42, 28, 0.24)',
+  },
+  {
+    x: -12,
+    y: 8,
+    rotate: -7.5,
+    scale: 0.965,
+    zIndex: 30,
+    shadow: '0 9px 18px rgba(64, 42, 28, 0.20)',
+  },
+  {
+    x: 8,
+    y: -6,
+    rotate: 4.5,
+    scale: 0.95,
+    zIndex: 20,
+    shadow: '0 6px 14px rgba(64, 42, 28, 0.16)',
+  },
+  {
+    x: -6,
+    y: 10,
+    rotate: -5,
+    scale: 0.935,
+    zIndex: 10,
+    shadow: '0 4px 10px rgba(64, 42, 28, 0.14)',
+  },
+] as const;
+
+type ShuffleState = {
+  cardIdx: number;
+  direction: 'next' | 'prev';
+  stage: 'out' | 'in';
+} | null;
+
+// Urutan 5 Media Polaroid Stage 4 (diawali foto bunga asli Kenangan 3.jpeg, menyambung dari Stage 3)
+const PICNIC_MEMORIES: Array<PolaroidMemory & { catComment: string }> = [
+  {
+    id: 1,
+    type: 'image',
+    src: '/assets/Kenangan 3.jpeg',
+    caption: 'bunga yang kamu buat sendiri tetapi ga sampe ke tangan ku',
+    rotation: -3.2,
+    catComment:
+      'Ini foto bunga kertas buatan tangan kamu yang tadi... manis banget kan kalau dilihat sambil nikmatin senja di bukit ini~',
+  },
+  {
+    id: 2,
+    type: 'image',
+    src: '/assets/Kenangan 1.jpeg',
+    caption: 'pap kedua yang kamu kasih meskpun cuman sehelai rambut aja',
+    rotation: 2.6,
+    catComment:
+      'Hehe lucuu banget! Cuma sehelai rambut aja tapi Kak Fat tetep nyimpen fotonya baik-baik loh~',
+  },
+  {
+    id: 3,
+    type: 'image',
+    src: '/assets/Kenangan 2.jpeg',
+    caption: 'pap muka full pertama meskipun hitam putih dan ada stikernya',
+    rotation: -2.4,
+    catComment:
+      'Wahh akhirnya keliatan muka full-nya! Walau hitam putih dan ada stikernya, tetep keliatan manis kok Dis~',
+  },
+  {
+    id: 4,
+    type: 'image',
+    src: '/assets/Kenangan 4.jpeg',
+    caption: 'foto yang buat aku pernah sating banget karena terlalu cantik',
+    rotation: 3.1,
+    catComment:
+      'Pantesan aja Kak Fat dulu sampe salah tingkah pas dapet foto ini... emang cantik banget sih!',
+  },
+  {
+    id: 5,
+    type: 'video',
+    src: '/assets/Kenangan 5.mp4',
+    caption:
+      'foto/video yang memperlihatkan mu bersih tanpa filter dan juga stiker',
+    rotation: -2.5,
+    catComment:
+      'Dan yang terakhir ini favorit banget! Natural tanpa filter maupun stiker. Coba klik "Lihat Semua" buat jejerin semuanya di kain piknik~',
+  },
+];
+
 export const Stage4Polaroid: React.FC<Stage4PolaroidProps> = ({
   onAnswerCall,
 }) => {
+  const [viewMode, setViewMode] = useState<'single' | 'gallery'>('single');
+  const [currentIdx, setCurrentIdx] = useState(0);
+  const [shuffle, setShuffle] = useState<ShuffleState>(null);
   const [isRinging, setIsRinging] = useState(false);
-  const [admireIdx, setAdmireIdx] = useState(0);
   const [selectedMemory, setSelectedMemory] = useState<PolaroidMemory | null>(
     null
   );
+  const shuffleTimersRef = useRef<number[]>([]);
+
+  const clearShuffleTimers = useCallback(() => {
+    shuffleTimersRef.current.forEach((id) => window.clearTimeout(id));
+    shuffleTimersRef.current = [];
+  }, []);
 
   const triggerIncomingCall = useCallback(() => {
     setIsRinging((prev) => {
@@ -26,30 +142,68 @@ export const Stage4Polaroid: React.FC<Stage4PolaroidProps> = ({
     });
   }, []);
 
-  // Timer 3 menit di galeri -> memunculkan tombol telepon bergetar + nada dering
+  // Timer 3 menit saat berada di tampilan kumpulan semua foto -> memicu telepon berdering
   useEffect(() => {
+    if (viewMode !== 'gallery') return;
+
     const timer = window.setTimeout(() => {
       triggerIncomingCall();
     }, APP_CONFIG.stage4.ringDelayMs);
 
     return () => {
       window.clearTimeout(timer);
-      stopPhoneRing();
     };
-  }, [triggerIncomingCall]);
+  }, [viewMode, triggerIncomingCall]);
 
-  // Bubble chat Kucing Punk memuji foto-foto saat sebelum telepon berdering
+  // Bersihkan nada dering & timer animasi saat keluar dari Stage 4
   useEffect(() => {
-    if (isRinging) return;
-    const dialogues = APP_CONFIG.stage4.admiringDialogues;
-    if (dialogues.length <= 1) return;
+    return () => {
+      stopPhoneRing();
+      clearShuffleTimers();
+    };
+  }, [clearShuffleTimers]);
 
-    const interval = window.setInterval(() => {
-      setAdmireIdx((prev) => (prev + 1) % dialogues.length);
-    }, 8500);
+  const handleNextCard = () => {
+    if (shuffle) return;
+    playPaperFold();
 
-    return () => window.clearInterval(interval);
-  }, [isRinging]);
+    if (currentIdx < PICNIC_MEMORIES.length - 1) {
+      const outgoingIdx = currentIdx;
+      setShuffle({ cardIdx: outgoingIdx, direction: 'next', stage: 'out' });
+
+      const t1 = window.setTimeout(() => {
+        setCurrentIdx((prev) => prev + 1);
+        setShuffle({ cardIdx: outgoingIdx, direction: 'next', stage: 'in' });
+      }, 210);
+
+      const t2 = window.setTimeout(() => {
+        setShuffle(null);
+      }, 480);
+
+      shuffleTimersRef.current.push(t1, t2);
+    } else {
+      setViewMode('gallery');
+    }
+  };
+
+  const handlePrevCard = () => {
+    if (shuffle || currentIdx <= 0) return;
+    playPop();
+
+    const incomingIdx = currentIdx - 1;
+    setShuffle({ cardIdx: incomingIdx, direction: 'prev', stage: 'out' });
+
+    const t1 = window.setTimeout(() => {
+      setCurrentIdx((prev) => prev - 1);
+      setShuffle({ cardIdx: incomingIdx, direction: 'prev', stage: 'in' });
+    }, 210);
+
+    const t2 = window.setTimeout(() => {
+      setShuffle(null);
+    }, 480);
+
+    shuffleTimersRef.current.push(t1, t2);
+  };
 
   const handlePickupPhone = () => {
     stopPhoneRing();
@@ -57,202 +211,344 @@ export const Stage4Polaroid: React.FC<Stage4PolaroidProps> = ({
     onAnswerCall();
   };
 
-  const memories = APP_CONFIG.stage4.memories;
-  const topRow = memories.slice(0, 3);
-  const bottomRow = memories.slice(3, 5);
+  const activeMemory = PICNIC_MEMORIES[currentIdx];
+  const isLastSingle = currentIdx === PICNIC_MEMORIES.length - 1;
 
-  const renderPolaroidCard = (memory: PolaroidMemory, index: number) => (
-    <motion.div
-      key={memory.id}
-      initial={{
-        opacity: 0,
-        y: -24,
-        rotate: memory.rotation - 18,
-      }}
-      animate={{
-        opacity: 1,
-        y: 0,
-        rotate: [
-          memory.rotation - 18,
-          memory.rotation + 12,
-          memory.rotation - 6,
-          memory.rotation + 3,
-          memory.rotation,
-        ],
-      }}
-      transition={{
-        opacity: { duration: 0.4, delay: 0.25 + index * 0.14 },
-        y: { duration: 0.5, delay: 0.25 + index * 0.14, ease: 'easeOut' },
-        rotate: {
-          duration: 1.65,
-          delay: 0.25 + index * 0.14,
-          ease: 'easeInOut',
-        },
-      }}
-      style={{ transformOrigin: 'top center' }}
-      whileHover={{
-        rotate: 0,
-        scale: 1.04,
-        y: -4,
-        zIndex: 20,
-      }}
-      onClick={() => {
-        playPop();
-        setSelectedMemory(memory);
-      }}
-      className="relative group cursor-pointer w-[230px] sm:w-[225px] md:w-[235px] bg-[#fffefb] p-3 pb-5 border-2 border-[#3b2f2f] rounded-[4px] shadow-[5px_6px_0px_rgba(59,47,47,0.16)] shrink-0"
-    >
-      {/* Jepitan Kayu Sketsa di Bagian Atas Polaroid */}
-      <div className="absolute -top-5 left-1/2 -translate-x-1/2 w-5 h-8 bg-[#d8a97b] border-2 border-[#3b2f2f] rounded-t-sm rounded-b-xs shadow-xs z-10 flex flex-col items-center justify-center">
-        <div className="w-full h-[2px] bg-[#3b2f2f]/70" />
-      </div>
-
-      {/* Area Media Foto / Video */}
-      <div className="w-full aspect-[4/4.3] bg-[#efe5d8] border border-[#3b2f2f]/25 overflow-hidden rounded-[2px]">
-        {memory.type === 'video' ? (
-          <video
-            src={encodeURI(memory.src)}
-            autoPlay
-            loop
-            muted
-            playsInline
-            className="w-full h-full object-cover"
-          />
-        ) : (
-          <img
-            src={encodeURI(memory.src)}
-            alt={memory.caption}
-            loading="lazy"
-            className="w-full h-full object-cover"
-          />
-        )}
-      </div>
-
-      {/* Caption Tulisan Tangan */}
-      <p className="mt-3 font-caveat text-[19px] sm:text-[20px] leading-[1.2] text-[#3b2f2f] text-center px-1 min-h-[44px] flex items-center justify-center">
-        {memory.caption}
-      </p>
-    </motion.div>
-  );
+  const catMessage = isRinging
+    ? APP_CONFIG.stage4.phoneRingingDialogue
+    : viewMode === 'single'
+      ? activeMemory.catComment
+      : 'Wahh kalau dijejerin semua di atas kain piknik di bawah langit senja gini, semua kenangan tentang kamu keliatan indah banget ya Dis~ ✨';
 
   return (
     <motion.section
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.5 }}
-      className="relative z-10 min-h-screen w-full flex flex-col items-center px-4 pt-28 pb-24"
+      transition={{ duration: 0.55 }}
+      className="relative z-10 min-h-screen w-full flex flex-col justify-end px-4 pt-24 pb-8 sm:pb-10 overflow-hidden"
     >
-      {/* Judul Galeri */}
-      <motion.div
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="text-center mb-4"
-      >
-        <h2 className="font-caveat text-4xl sm:text-5xl font-bold text-[#3b2f2f]">
-          {APP_CONFIG.stage4.title}
-        </h2>
-        <p className="text-sm sm:text-base text-[#7a645a]">
-          {APP_CONFIG.stage4.subtitle}
-        </p>
-      </motion.div>
+      {/* Latar Ilustrasi Piknik Senja Bergaya Ghibli + Efek Hidup 60fps (Opsi 2) */}
+      <Stage4PicnicIllustrated />
 
-      {/* ================================================================ */}
-      {/* TALI JEMURAN SKETSA + 5 POLAROID (Baris 1: 3 foto, Baris 2: 2 foto) */}
-      {/* ================================================================ */}
-      <div className="w-full max-w-5xl flex flex-col items-center gap-10 sm:gap-12 mt-2">
-        {/* Baris 1 (3 Polaroid) */}
-        <div className="relative w-full">
-          {/* Tali jemuran melengkung SVG terbentang dari kiri ke kanan */}
-          <motion.svg
-            viewBox="0 0 1000 60"
-            preserveAspectRatio="none"
-            className="hidden md:block w-full h-12 -mb-7 pointer-events-none"
-            aria-hidden="true"
-            initial={{ scaleX: 0, opacity: 0 }}
-            animate={{ scaleX: 1, opacity: 1 }}
-            transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
-            style={{ transformOrigin: 'left center' }}
-          >
-            <path
-              d="M0,12 Q500,62 1000,12"
-              fill="none"
-              stroke="#6e5446"
-              strokeWidth="2.8"
-              strokeDasharray="6 4"
-            />
-          </motion.svg>
+      {/* ================================================================== */}
+      {/* AREA KONTEN DI ATAS KAIN PIKNIK (PARUH BAWAH LAYAR)                */}
+      {/* Menyisakan paruh atas layar lega untuk pemandangan langit senja    */}
+      {/* ================================================================== */}
+      <div className="relative z-20 w-full max-w-6xl mx-auto flex flex-col items-center justify-end mt-auto pt-[26vh] sm:pt-[30vh]">
+        <AnimatePresence mode="wait">
+          {/* ============================================================== */}
+          {/* FASE 1: TUMPUKAN FISIK 5 POLAROID ACAK (MESSY POLAROID STACK)  */}
+          {/* ============================================================== */}
+          {viewMode === 'single' && (
+            <motion.div
+              key="single-picnic-mode"
+              initial={{ opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.22 } }}
+              transition={{ delay: 0.15, duration: 0.45, ease: SMOOTH_EASE }}
+              className="w-full flex flex-col items-center justify-center gap-5"
+            >
+              {/* Indikator langkah 1 / 5 .. 5 / 5 */}
+              <div className="flex items-center gap-2 bg-[#fffaf2]/88 backdrop-blur-xs px-3.5 py-1 rounded-full border border-[#3b2f2f]/25 shadow-xs">
+                <span className="font-caveat text-xl font-bold text-[#6e4f42]">
+                  Kenangan {currentIdx + 1} / {PICNIC_MEMORIES.length}
+                </span>
+              </div>
 
-          <div className="flex flex-wrap items-start justify-center gap-8 sm:gap-9 md:gap-10 pt-4">
-            {topRow.map((memory, idx) => renderPolaroidCard(memory, idx))}
-          </div>
-        </div>
+              {/* Baris Tumpukan 5 Kartu Polaroid + Tombol Panah Kiri/Kanan dengan Gap Lega */}
+              <div className="flex items-center justify-center gap-8 sm:gap-12 md:gap-14">
+                {/* Tombol Panah Kiri (tarik kartu belakang kembali ke puncak tumpukan) */}
+                <motion.button
+                  type="button"
+                  whileHover={currentIdx > 0 && !shuffle ? { scale: 1.07 } : undefined}
+                  whileTap={currentIdx > 0 && !shuffle ? { scale: 0.94 } : undefined}
+                  onClick={handlePrevCard}
+                  disabled={currentIdx === 0 || Boolean(shuffle)}
+                  aria-label="Kenangan sebelumnya"
+                  className={`relative z-30 sketch-btn w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center bg-[#fffaf2] text-[#3b2f2f] transition-opacity ${
+                    currentIdx === 0
+                      ? 'opacity-30 cursor-not-allowed'
+                      : 'hover:bg-[#fcebd2] cursor-pointer'
+                  }`}
+                >
+                  <ArrowLeft className="w-5 h-5" />
+                </motion.button>
 
-        {/* Baris 2 (2 Polaroid) */}
-        <div className="relative w-full max-w-3xl">
-          {/* Tali jemuran melengkung kedua terbentang dari kiri ke kanan */}
-          <motion.svg
-            viewBox="0 0 800 56"
-            preserveAspectRatio="none"
-            className="hidden md:block w-full h-11 -mb-7 pointer-events-none"
-            aria-hidden="true"
-            initial={{ scaleX: 0, opacity: 0 }}
-            animate={{ scaleX: 1, opacity: 1 }}
-            transition={{ duration: 0.85, delay: 0.3, ease: [0.22, 1, 0.36, 1] }}
-            style={{ transformOrigin: 'left center' }}
-          >
-            <path
-              d="M20,10 Q400,56 780,10"
-              fill="none"
-              stroke="#6e5446"
-              strokeWidth="2.8"
-              strokeDasharray="6 4"
-            />
-          </motion.svg>
+                {/* Tumpukan Fisik 5 Kartu Polaroid Acak */}
+                <div
+                  style={{ perspective: '1000px' }}
+                  className="relative w-[240px] sm:w-[266px] h-[346px] sm:h-[378px] shrink-0"
+                >
+                  {PICNIC_MEMORIES.map((memory, idx) => {
+                    const total = PICNIC_MEMORIES.length;
+                    const depth = (idx - currentIdx + total) % total;
+                    const slot = STACK_SLOTS[depth];
+                    const isTopCard = depth === 0 && !shuffle;
 
-          <div className="flex flex-wrap items-start justify-center gap-8 sm:gap-10 md:gap-14 pt-4">
-            {bottomRow.map((memory, idx) => renderPolaroidCard(memory, idx + 3))}
-          </div>
-        </div>
+                    const isShufflingThis = shuffle?.cardIdx === idx;
+                    const isNextOut =
+                      isShufflingThis &&
+                      shuffle.direction === 'next' &&
+                      shuffle.stage === 'out';
+                    const isPrevOut =
+                      isShufflingThis &&
+                      shuffle.direction === 'prev' &&
+                      shuffle.stage === 'out';
+                    const isPrevIn =
+                      isShufflingThis &&
+                      shuffle.direction === 'prev' &&
+                      shuffle.stage === 'in';
+
+                    const targetX = isNextOut
+                      ? 160
+                      : isPrevOut
+                        ? -160
+                        : slot.x;
+                    const targetY =
+                      isNextOut || isPrevOut ? -25 : slot.y;
+                    const targetRotate = isNextOut
+                      ? 14
+                      : isPrevOut
+                        ? -14
+                        : slot.rotate;
+                    const targetScale =
+                      isNextOut || isPrevOut ? 0.96 : slot.scale;
+                    const targetZIndex = isNextOut
+                      ? 60
+                      : isPrevOut
+                        ? 5
+                        : isPrevIn
+                          ? 60
+                          : slot.zIndex;
+
+                    return (
+                      <motion.div
+                        key={memory.id}
+                        initial={false}
+                        animate={{
+                          x: targetX,
+                          y: targetY,
+                          rotate: targetRotate,
+                          scale: targetScale,
+                        }}
+                        transition={
+                          isNextOut || isPrevOut
+                            ? { duration: 0.21, ease: SMOOTH_EASE }
+                            : {
+                                type: 'spring',
+                                stiffness: 210,
+                                damping: 22,
+                                mass: 0.85,
+                              }
+                        }
+                        whileHover={
+                          isTopCard
+                            ? { rotate: 0, y: -4, scale: 1.025 }
+                            : undefined
+                        }
+                        onClick={() => {
+                          if (!isTopCard) return;
+                          playPop();
+                          setSelectedMemory(memory);
+                        }}
+                        style={{
+                          zIndex: targetZIndex,
+                          boxShadow: slot.shadow,
+                        }}
+                        className={`absolute inset-0 bg-[#fffefb] p-3 pb-5 border-2 border-[#3b2f2f] rounded-[4px] flex flex-col ${
+                          isTopCard ? 'cursor-pointer' : 'pointer-events-none'
+                        }`}
+                      >
+                        <div className="w-full aspect-[4/4.2] bg-[#efe5d8] border border-[#3b2f2f]/25 overflow-hidden rounded-[2px]">
+                          {memory.type === 'video' ? (
+                            <video
+                              src={encodeURI(memory.src)}
+                              autoPlay
+                              loop
+                              muted
+                              playsInline
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <img
+                              src={encodeURI(memory.src)}
+                              alt={memory.caption}
+                              className="w-full h-full object-cover"
+                              draggable={false}
+                            />
+                          )}
+                        </div>
+                        <p className="mt-3 font-caveat text-[21px] sm:text-[22px] leading-snug text-center text-[#3b2f2f] px-1 min-h-[48px] flex items-center justify-center">
+                          {memory.caption}
+                        </p>
+                      </motion.div>
+                    );
+                  })}
+                </div>
+
+                {/* Tombol Panah Kanan Hand-Drawn (→) atau "Lihat Semua ✨ →" pada item ke-5 */}
+                {!isLastSingle ? (
+                  <motion.button
+                    type="button"
+                    whileHover={!shuffle ? { scale: 1.07 } : undefined}
+                    whileTap={!shuffle ? { scale: 0.94 } : undefined}
+                    disabled={Boolean(shuffle)}
+                    onClick={handleNextCard}
+                    aria-label="Kenangan berikutnya"
+                    className="relative z-30 sketch-btn w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[#fff4de] hover:bg-[#fce4bd] text-[#3b2f2f] flex items-center justify-center cursor-pointer"
+                  >
+                    <ArrowRight className="w-6 h-6" />
+                  </motion.button>
+                ) : (
+                  <motion.button
+                    type="button"
+                    initial={{ scale: 0.92 }}
+                    animate={{ scale: [1, 1.04, 1] }}
+                    transition={{ duration: 1.8, repeat: Infinity }}
+                    whileTap={{ scale: 0.95 }}
+                    onClick={handleNextCard}
+                    className="relative z-30 sketch-btn bg-[#f7d5c8] hover:bg-[#f2c3b2] text-[#3b2f2f] font-bold text-base sm:text-lg px-4 sm:px-5 py-2.5 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  >
+                    <span>Lihat Semua ✨</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </motion.button>
+                )}
+              </div>
+            </motion.div>
+          )}
+
+          {/* ============================================================== */}
+          {/* FASE 2: 5 POLAROID TERGELAR SATU PER SATU DARI KIRI KE KANAN   */}
+          {/* ============================================================== */}
+          {viewMode === 'gallery' && (
+            <motion.div
+              key="gallery-picnic-mode"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.35 }}
+              className="w-full flex flex-col items-center gap-3"
+            >
+              <div
+                style={{ perspective: '1100px' }}
+                className="w-full flex flex-wrap lg:flex-nowrap items-end justify-center gap-4 sm:gap-5 px-2 pb-2"
+              >
+                {PICNIC_MEMORIES.map((memory, idx) => {
+                  // Offset awal dari tumpukan tengah -> meluncur menyebar ke slot 1..5 dari kiri ke kanan
+                  const dealFromCenterX = (2 - idx) * 195;
+
+                  return (
+                    <motion.div
+                      key={memory.id}
+                      initial={{
+                        opacity: 0,
+                        x: dealFromCenterX,
+                        y: 26,
+                        rotateZ: (idx % 2 === 0 ? -1 : 1) * 10,
+                        scale: 0.86,
+                      }}
+                      animate={{
+                        opacity: 1,
+                        x: 0,
+                        y: idx % 2 === 0 ? 0 : -10,
+                        rotateZ: memory.rotation,
+                        scale: 1,
+                      }}
+                      transition={{
+                        type: 'spring',
+                        stiffness: 155,
+                        damping: 18,
+                        mass: 0.85,
+                        delay: idx * 0.12,
+                      }}
+                      whileHover={{
+                        rotateZ: 0,
+                        y: -16,
+                        scale: 1.07,
+                        zIndex: 30,
+                      }}
+                      onClick={() => {
+                        playPop();
+                        setSelectedMemory(memory);
+                      }}
+                      className="relative cursor-pointer w-[178px] sm:w-[192px] xl:w-[205px] bg-[#fffefb] p-2.5 pb-4 border-2 border-[#3b2f2f] rounded-[4px] shadow-[6px_10px_18px_rgba(64,42,28,0.26)] shrink-0"
+                    >
+                      <div className="w-full aspect-[4/4.2] bg-[#efe5d8] border border-[#3b2f2f]/25 overflow-hidden rounded-[2px]">
+                        {memory.type === 'video' ? (
+                          <video
+                            src={encodeURI(memory.src)}
+                            autoPlay
+                            loop
+                            muted
+                            playsInline
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <img
+                            src={encodeURI(memory.src)}
+                            alt={memory.caption}
+                            loading="lazy"
+                            className="w-full h-full object-cover"
+                            draggable={false}
+                          />
+                        )}
+                      </div>
+                      <p className="mt-2.5 font-caveat text-[17px] xl:text-[18px] leading-[1.18] text-[#3b2f2f] text-center px-0.5 min-h-[42px] flex items-center justify-center">
+                        {memory.caption}
+                      </p>
+                    </motion.div>
+                  );
+                })}
+              </div>
+              <motion.p
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.65, duration: 0.4 }}
+                className="text-xs sm:text-sm text-[#fffaf2] bg-[#3b2f2f]/55 backdrop-blur-xs px-3.5 py-1 rounded-full"
+              >
+                Ketuk foto mana saja untuk memperbesar ✨
+              </motion.p>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
-      {/* ================================================================ */}
-      {/* KUCING PUNK MEMANDANGI GALERI -> MENOLEH KE KANAN SAAT TELEPON   */}
-      {/* ================================================================ */}
-      <div className="mt-32 sm:mt-36 flex flex-col items-center">
+      {/* ================================================================== */}
+      {/* KUCING PUNK DUDUK MANIS DI SISI KIRI KAIN PIKNIK                   */}
+      {/* Menoleh ke kanan (lookRight) saat panggilan telepon masuk          */}
+      {/* ================================================================== */}
+      <div className="mt-16 lg:mt-0 lg:fixed lg:left-28 xl:left-36 lg:bottom-5 z-30 flex justify-center">
         <KucingPunk
-          message={
-            isRinging
-              ? APP_CONFIG.stage4.phoneRingingDialogue
-              : APP_CONFIG.stage4.admiringDialogues[admireIdx]
-          }
-          pose={isRinging ? 'lookRight' : 'back'}
-          mood={isRinging ? 'alert' : 'happy'}
-          size="md"
+          message={catMessage}
+          pose={isRinging ? 'lookRight' : 'front'}
+          mood={isRinging ? 'alert' : 'warm'}
+          size="sm"
+          patrol={!isRinging}
+          patrolRange={20}
         />
       </div>
 
-      {/* Tombol kecil halus di pojok bawah kiri/kanan jika Adis ingin lanjut sebelum 3 menit */}
-      {!isRinging && (
+      {/* Tombol halus "Lanjut →" di pojok kanan bawah saat di mode kumpulan (untuk mempercepat sebelum 3 menit) */}
+      {viewMode === 'gallery' && !isRinging && (
         <motion.button
           type="button"
           initial={{ opacity: 0 }}
-          animate={{ opacity: 0.78 }}
+          animate={{ opacity: 0.85 }}
           whileHover={{ opacity: 1 }}
-          transition={{ delay: 2 }}
+          transition={{ delay: 1.5 }}
           onClick={() => {
             playPop();
             triggerIncomingCall();
           }}
-          className="fixed bottom-4 right-4 z-30 text-xs sm:text-sm text-[#7a645a] bg-[#fffaf2]/85 hover:bg-[#fff0dc] px-3.5 py-1.5 rounded-full border border-[#3b2f2f]/25 shadow-xs transition-colors cursor-pointer"
+          className="fixed bottom-4 right-4 z-30 text-xs sm:text-sm text-[#5c4538] bg-[#fffaf2]/90 hover:bg-[#fff0dc] px-3.5 py-1.5 rounded-full border border-[#3b2f2f]/25 shadow-xs transition-colors cursor-pointer"
         >
           {APP_CONFIG.stage4.quickContinueLabel}
         </motion.button>
       )}
 
-      {/* ================================================================ */}
-      {/* TOMBOL MELAYANG TELEPON BERGETAR DI SISI KANAN LAYAR             */}
-      {/* ================================================================ */}
+      {/* ================================================================== */}
+      {/* TOMBOL MELAYANG TELEPON BERGETAR DI SISI KANAN LAYAR               */}
+      {/* ================================================================== */}
       <AnimatePresence>
         {isRinging && (
           <motion.div
@@ -261,7 +557,6 @@ export const Stage4Polaroid: React.FC<Stage4PolaroidProps> = ({
             exit={{ x: 90, opacity: 0 }}
             className="fixed right-4 sm:right-6 top-1/2 -translate-y-1/2 z-40 flex flex-col items-center gap-2"
           >
-            {/* Ring pulse animasi */}
             <div className="relative">
               <motion.span
                 animate={{ scale: [1, 1.55], opacity: [0.65, 0] }}
@@ -311,7 +606,7 @@ export const Stage4Polaroid: React.FC<Stage4PolaroidProps> = ({
         )}
       </AnimatePresence>
 
-      {/* Lightbox sederhana saat foto/video Polaroid diklik untuk melihat lebih dekat */}
+      {/* Lightbox Modal untuk memperbesar foto / video Polaroid */}
       <AnimatePresence>
         {selectedMemory && (
           <motion.div
@@ -319,7 +614,7 @@ export const Stage4Polaroid: React.FC<Stage4PolaroidProps> = ({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setSelectedMemory(null)}
-            className="fixed inset-0 z-50 bg-[#2b201c]/70 backdrop-blur-xs flex items-center justify-center p-4"
+            className="fixed inset-0 z-50 bg-[#2b201c]/72 backdrop-blur-xs flex items-center justify-center p-4"
           >
             <motion.div
               initial={{ scale: 0.9, opacity: 0 }}
