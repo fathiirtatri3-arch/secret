@@ -1,15 +1,44 @@
 import React, { useMemo } from 'react';
 import { motion } from 'framer-motion';
 
+interface TierCloud {
+  id: number;
+  side: 'left' | 'right';
+  top: string;
+  width: string;
+  height: string;
+  closedX: string;
+  delay: number;
+  duration: number;
+  zIndex: number;
+}
+
 /**
- * Animasi Transisi Lukisan Awan Cat Air Bersih (Zero Rectangular Cut Edges):
- * - Sayap awan kiri & kanan menempel penuh dari tepi luar layar (-6vw s/d +106vw dan -8vh s/d +108vh)
- *   sehingga TIDAK ADA satu pun garis potong kotak yang terlihat di layar.
- * - Satu-satunya tepi yang tampak adalah lekukan & sapuan kuas awan cat air alami dari lukisan asli.
- * - Menutup penuh 100% pandangan dengan tempo normal (0.00s - 0.78s), berganti ke Stage 2 di balik awan (0.82s),
- *   lalu membuka kembali dengan halus ke kiri & kanan (0.96s - 1.82s).
+ * Animasi Transisi 4 Tingkat Lidah Awan Cat Air Kiri & Kanan (sesuai sketsa bertingkat):
+ * - 4 tingkat awan cat air terpisah di sisi kiri & 4 tingkat di sisi kanan (semuanya tegak alami — puncak putih di atas,
+ *   bayangan biru cat air di bawah, tidak dibalik terbalik).
+ * - Pangkal luar tiap awan selalu menempel di luar tepi layar sehingga 0% garis potong kotak terlihat.
+ * - Saat menutup, 4 tingkat awan kiri & kanan meluncur masuk saling mengunci dengan kecepatan bertingkat (bawah lebih panjang),
+ *   lalu membuka kembali secara halus memperlihatkan pelataran kastil Stage 2.
  */
 export const CloudPartingOverlay: React.FC = () => {
+  const tiers = useMemo<TierCloud[]>(
+    () => [
+      // === 4 TINGKAT AWAN KIRI (Atas -> Bawah, makin ke bawah makin lebar menyapu) ===
+      { id: 0, side: 'left', top: '-12%', width: '74vw', height: '48vh', closedX: '0%', delay: 0.06, duration: 1.78, zIndex: 14 },
+      { id: 1, side: 'left', top: '12%', width: '78vw', height: '50vh', closedX: '2%', delay: 0.04, duration: 1.80, zIndex: 18 },
+      { id: 2, side: 'left', top: '36%', width: '82vw', height: '52vh', closedX: '4%', delay: 0.02, duration: 1.82, zIndex: 22 },
+      { id: 3, side: 'left', top: '56%', width: '88vw', height: '54vh', closedX: '6%', delay: 0.0, duration: 1.84, zIndex: 26 },
+
+      // === 4 TINGKAT AWAN KANAN (Atas -> Bawah, saling mengunci organik dengan sisi kiri) ===
+      { id: 4, side: 'right', top: '-10%', width: '76vw', height: '48vh', closedX: '0%', delay: 0.05, duration: 1.79, zIndex: 15 },
+      { id: 5, side: 'right', top: '14%', width: '80vw', height: '50vh', closedX: '-2%', delay: 0.03, duration: 1.81, zIndex: 19 },
+      { id: 6, side: 'right', top: '38%', width: '84vw', height: '52vh', closedX: '-4%', delay: 0.01, duration: 1.83, zIndex: 23 },
+      { id: 7, side: 'right', top: '58%', width: '88vw', height: '54vh', closedX: '-6%', delay: 0.0, duration: 1.85, zIndex: 27 },
+    ],
+    []
+  );
+
   // 12 kilau bintang kecil yang menyebar lembut saat awan membuka di Stage 2
   const sparkles = useMemo(
     () =>
@@ -30,124 +59,73 @@ export const CloudPartingOverlay: React.FC = () => {
       className="pointer-events-none fixed inset-0 z-50 overflow-hidden select-none"
       aria-hidden="true"
     >
-      {/* Kabut penyatu lembut tepat di puncak pertemuan awan (0.40-0.55) agar 0% celah saat ganti Stage 1 -> Stage 2 */}
+      {/* Kabut penyatu lembut tepat di momen pertemuan puncak awan (0.40-0.55) agar 0% celah saat ganti stage */}
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: [0, 0, 0.96, 0.96, 0, 0] }}
         transition={{
-          duration: 1.82,
+          duration: 1.84,
           times: [0, 0.34, 0.44, 0.54, 0.68, 1],
           ease: 'easeInOut',
         }}
         style={{
           background:
-            'radial-gradient(ellipse 90% 85% at 50% 50%, #ffffff 0%, #f4f9fe 65%, rgba(232,243,253,0.9) 100%)',
+            'radial-gradient(ellipse 92% 88% at 50% 50%, #ffffff 0%, #f4f9fe 65%, rgba(232,243,253,0.92) 100%)',
           filter: 'blur(20px)',
         }}
         className="absolute -inset-10 z-10 will-change-transform"
       />
 
-      {/* ================================================================== */}
-      {/* SAYAP AWAN KIRI PENUH (Tepi kiri/atas/bawah selalu di luar layar)  */}
-      {/* ================================================================== */}
-      <motion.div
-        initial={{ x: '-100%' }}
-        animate={{ x: ['-100%', '0%', '0%', '-100%'] }}
-        transition={{
-          duration: 1.82,
-          times: [0, 0.43, 0.54, 1],
-          ease: [0.37, 0, 0.63, 1],
-        }}
-        className="absolute -inset-y-[8vh] left-[-4vw] w-[74vw] z-20 will-change-transform"
-      >
-        {/* Lapisan latar putih-biru lembut di sisi luar kiri agar tepi kiri 100% padat tanpa celah */}
-        <div
-          style={{
-            background:
-              'linear-gradient(90deg, #ffffff 0%, #f9fcff 36%, rgba(249,252,255,0) 76%)',
-          }}
-          className="absolute inset-0"
-        />
+      {/* 4 Tingkat Lidah Awan Kiri & 4 Tingkat Lidah Awan Kanan */}
+      {tiers.map((tier) => {
+        const isLeft = tier.side === 'left';
+        const openX = isLeft ? '-100%' : '100%';
 
-        {/* Lukisan Awan Kiri Atas (terbalik vertikal & memudar halus di tepi bawahnya) */}
-        <img
-          src="/assets/transition-cloud-left.png?v=2"
-          alt=""
-          draggable={false}
-          style={{
-            WebkitMaskImage:
-              'linear-gradient(to bottom, black 0%, black 62%, transparent 98%)',
-            maskImage:
-              'linear-gradient(to bottom, black 0%, black 62%, transparent 98%)',
-          }}
-          className="absolute top-0 left-0 w-full h-[64%] object-cover object-left-top -scale-y-100"
-        />
-
-        {/* Lukisan Awan Kiri Bawah-Tengah (memudar halus di tepi atasnya agar menyatu tanpa garis potong) */}
-        <img
-          src="/assets/transition-cloud-left.png?v=2"
-          alt=""
-          draggable={false}
-          style={{
-            WebkitMaskImage:
-              'linear-gradient(to top, black 0%, black 68%, transparent 100%)',
-            maskImage:
-              'linear-gradient(to top, black 0%, black 68%, transparent 100%)',
-          }}
-          className="absolute bottom-0 left-0 w-full h-[72%] object-cover object-left-bottom"
-        />
-      </motion.div>
-
-      {/* ================================================================== */}
-      {/* SAYAP AWAN KANAN PENUH (Tepi kanan/atas/bawah selalu di luar layar)*/}
-      {/* ================================================================== */}
-      <motion.div
-        initial={{ x: '100%' }}
-        animate={{ x: ['100%', '0%', '0%', '100%'] }}
-        transition={{
-          duration: 1.82,
-          times: [0, 0.43, 0.54, 1],
-          ease: [0.37, 0, 0.63, 1],
-        }}
-        className="absolute -inset-y-[8vh] right-[-4vw] w-[74vw] z-20 will-change-transform"
-      >
-        {/* Lapisan latar putih-biru lembut di sisi luar kanan agar tepi kanan 100% padat tanpa celah */}
-        <div
-          style={{
-            background:
-              'linear-gradient(270deg, #ffffff 0%, #f9fcff 36%, rgba(249,252,255,0) 76%)',
-          }}
-          className="absolute inset-0"
-        />
-
-        {/* Lukisan Awan Kanan Atas (terbalik vertikal & memudar halus di tepi bawahnya) */}
-        <img
-          src="/assets/transition-cloud-right.png?v=2"
-          alt=""
-          draggable={false}
-          style={{
-            WebkitMaskImage:
-              'linear-gradient(to bottom, black 0%, black 62%, transparent 98%)',
-            maskImage:
-              'linear-gradient(to bottom, black 0%, black 62%, transparent 98%)',
-          }}
-          className="absolute top-0 right-0 w-full h-[64%] object-cover object-right-top -scale-y-100"
-        />
-
-        {/* Lukisan Awan Kanan Bawah-Tengah (memudar halus di tepi atasnya agar menyatu tanpa garis potong) */}
-        <img
-          src="/assets/transition-cloud-right.png?v=2"
-          alt=""
-          draggable={false}
-          style={{
-            WebkitMaskImage:
-              'linear-gradient(to top, black 0%, black 68%, transparent 100%)',
-            maskImage:
-              'linear-gradient(to top, black 0%, black 68%, transparent 100%)',
-          }}
-          className="absolute bottom-0 right-0 w-full h-[72%] object-cover object-right-bottom"
-        />
-      </motion.div>
+        return (
+          <motion.div
+            key={tier.id}
+            initial={{ x: openX }}
+            animate={{ x: [openX, tier.closedX, tier.closedX, openX] }}
+            transition={{
+              duration: tier.duration,
+              delay: tier.delay,
+              times: [0, 0.43, 0.54, 1],
+              ease: [0.37, 0, 0.63, 1],
+            }}
+            style={{
+              top: tier.top,
+              width: tier.width,
+              height: tier.height,
+              left: isLeft ? '-6vw' : undefined,
+              right: isLeft ? undefined : '-6vw',
+              zIndex: tier.zIndex,
+            }}
+            className="absolute will-change-transform"
+          >
+            {/* Penyambung halus di pangkal luar layar agar tepi kiri/kanan 100% padat */}
+            <div
+              style={{
+                background: isLeft
+                  ? 'linear-gradient(90deg, #ffffff 0%, #f8fbff 24%, rgba(248,251,255,0) 54%)'
+                  : 'linear-gradient(270deg, #ffffff 0%, #f8fbff 24%, rgba(248,251,255,0) 54%)',
+              }}
+              className="absolute inset-y-[12%] inset-x-0"
+            />
+            <img
+              src={
+                isLeft
+                  ? '/assets/transition-cloud-left.png?v=2'
+                  : '/assets/transition-cloud-right.png?v=2'
+              }
+              alt=""
+              draggable={false}
+              className={`relative w-full h-full object-fill ${
+                isLeft ? 'object-left' : 'object-right'
+              }`}
+            />
+          </motion.div>
+        );
+      })}
 
       {/* Kilau Cahaya Emas Halus saat Awan Membuka di Stage 2 */}
       {sparkles.map((sp) => (
