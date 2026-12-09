@@ -14,6 +14,32 @@ import { Stage5CallCard } from './components/Stage5CallCard';
 
 type Stage = 1 | 2 | 3 | 4 | 5;
 
+const BGM_TARGET_VOLUME = 0.72;
+const BGM_FADE_IN_SEC = 7.5;
+const BGM_FADE_OUT_SEC = 6.5;
+
+function computeBgmVolume(currentTime: number, duration: number): number {
+  let factor = 1;
+
+  if (currentTime < BGM_FADE_IN_SEC) {
+    const progress = Math.max(0, Math.min(1, currentTime / BGM_FADE_IN_SEC));
+    // Kurva kuadratik lembut agar suara jelas terasa naik dari sangat pelan menuju normal
+    // (mencakup intro, petikan gitar di 3.8s, hingga vokal awal masuk di 4.8s)
+    factor = Math.pow(progress, 1.8);
+  } else if (
+    Number.isFinite(duration) &&
+    duration > BGM_FADE_IN_SEC + BGM_FADE_OUT_SEC &&
+    duration - currentTime < BGM_FADE_OUT_SEC
+  ) {
+    const remaining = Math.max(0, duration - currentTime);
+    const progress = Math.max(0, Math.min(1, remaining / BGM_FADE_OUT_SEC));
+    // Kurva fade-out progresif agar suara jelas terasa mengecil halus hingga hening di akhir lagu
+    factor = Math.pow(progress, 1.7);
+  }
+
+  return Math.max(0, Math.min(1, BGM_TARGET_VOLUME * factor));
+}
+
 export const App: React.FC = () => {
   const [stage, setStage] = useState<Stage>(1);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -78,12 +104,33 @@ export const App: React.FC = () => {
     };
   }, [lyrics, hasLyricsLoaded]);
 
+  // Efek fade-in halus saat lagu masuk dan fade-out lembut menjelang lagu selesai / mengulang
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio || !isPlaying) return;
+
+    let rafId = 0;
+
+    const updateVolume = () => {
+      if (!audio.paused) {
+        audio.volume = computeBgmVolume(audio.currentTime, audio.duration);
+      }
+      rafId = window.requestAnimationFrame(updateVolume);
+    };
+
+    rafId = window.requestAnimationFrame(updateVolume);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [isPlaying]);
+
   // Mulai pemutaran BGM loop langsung saat tombol "Mulai Perjalanan ✨" diklik
   const handleStartBgm = useCallback(() => {
     const audio = audioRef.current;
     if (audio) {
       audio.loop = true;
-      audio.volume = 0.72;
+      audio.volume = computeBgmVolume(audio.currentTime, audio.duration);
       audio.muted = isMuted;
       audio
         .play()
