@@ -159,7 +159,7 @@ export const Stage3Letter: React.FC<Stage3LetterProps> = ({ onComplete }) => {
     if (phase === 'polaroidReveal') {
       setShowContinueBtn(false);
       const dialogueLen =
-        'Tuh lihat Dis, di sebelah buket ini ada foto bunga kertas asli yang dulu kamu bikin sendiri... Kak Fat masih nyimpen fotonya sampai sekarang lho~'
+        'Tuh lihat Adista, di sebelah buket ini ada foto bunga kertas asli yang dulu kamu bikin sendiri... fotonya masih disimpen rapi sampai sekarang lho~'
           .length;
       const t = window.setTimeout(
         () => {
@@ -188,12 +188,12 @@ export const Stage3Letter: React.FC<Stage3LetterProps> = ({ onComplete }) => {
   const catMessage =
     phase === 'envelope'
       ? envelopeLanded
-        ? 'Kita udah sampai di dunia nyata nih Dis... Lihat, ada amplop merah titipan Kak Fat di atas meja buat kamu. Coba klik amplopnya buat baca isinya~'
+        ? 'Kita udah sampai di dunia nyata nih Adista... Lihat, ada amplop merah di atas meja buat kamu. Coba klik amplopnya buat baca isinya~'
         : undefined
       : phase === 'reading'
-        ? 'Baca pelan-pelan ya Dis, Kak Fat nulis ini tulus banget buat kamu...'
+        ? 'Baca pelan-pelan ya Adista, surat ini ditulis tulus banget buat kamu...'
         : phase === 'polaroidReveal'
-          ? 'Tuh lihat Dis, di sebelah buket ini ada foto bunga kertas asli yang dulu kamu bikin sendiri... Kak Fat masih nyimpen fotonya sampai sekarang lho~'
+          ? 'Tuh lihat Adista, di sebelah buket ini ada foto bunga kertas asli yang dulu kamu bikin sendiri... fotonya masih disimpen rapi sampai sekarang lho~'
           : undefined;
 
   const catPose: CatPose =
