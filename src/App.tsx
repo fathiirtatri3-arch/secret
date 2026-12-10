@@ -6,6 +6,7 @@ import { setSoundEffectsMuted, stopPhoneRing } from './utils/soundEffects';
 import { SketchDoodles } from './components/SketchDoodles';
 import { FloatingMusicPlayer } from './components/FloatingMusicPlayer';
 import { CloudPartingOverlay } from './components/CloudPartingOverlay';
+import { DesktopOnlyGate } from './components/DesktopOnlyGate';
 import { Stage1Welcome } from './components/Stage1Welcome';
 import { Stage2Password } from './components/Stage2Password';
 import { Stage3Letter } from './components/Stage3Letter';
@@ -179,7 +180,8 @@ export const App: React.FC = () => {
   }, []);
 
   return (
-    <div className="relative min-h-screen w-full sketchbook-paper overflow-x-hidden">
+    <DesktopOnlyGate>
+      <div className="relative min-h-screen w-full sketchbook-paper overflow-x-hidden">
       {/* Audio BGM Tunggal Loop Terus-Menerus */}
       <audio
         ref={audioRef}
@@ -240,6 +242,7 @@ export const App: React.FC = () => {
         </AnimatePresence>
       </main>
     </div>
+    </DesktopOnlyGate>
   );
 };
 

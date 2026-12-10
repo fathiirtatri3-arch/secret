@@ -85,7 +85,7 @@ const PICNIC_MEMORIES: Array<PolaroidMemory & { catComment: string }> = [
     caption: 'pap kedua yang kamu kasih meskpun cuman sehelai rambut aja',
     rotation: 2.6,
     catComment:
-      'Hehe lucuu banget! Cuma sehelai rambut aja tapi Kak Fat tetep nyimpen fotonya baik-baik loh~',
+      'Hehe lucuu banget! Cuma sehelai rambut aja tapi fotonya tetep disimpen baik-baik loh~',
   },
   {
     id: 3,
@@ -94,7 +94,7 @@ const PICNIC_MEMORIES: Array<PolaroidMemory & { catComment: string }> = [
     caption: 'pap muka full pertama meskipun hitam putih dan ada stikernya',
     rotation: -2.4,
     catComment:
-      'Wahh akhirnya keliatan muka full-nya! Walau hitam putih dan ada stikernya, tetep keliatan manis kok Dis~',
+      'Wahh akhirnya keliatan muka full-nya! Walau hitam putih dan ada stikernya, tetep keliatan manis kok Adista~',
   },
   {
     id: 4,
@@ -103,7 +103,7 @@ const PICNIC_MEMORIES: Array<PolaroidMemory & { catComment: string }> = [
     caption: 'foto yang buat aku pernah sating banget karena terlalu cantik',
     rotation: 3.1,
     catComment:
-      'Pantesan aja Kak Fat dulu sampe salah tingkah pas dapet foto ini... emang cantik banget sih!',
+      'Pantesan aja dulu sampe salah tingkah pas dapet foto ini... emang cantik banget sih!',
   },
   {
     id: 5,
@@ -218,7 +218,7 @@ export const Stage4Polaroid: React.FC<Stage4PolaroidProps> = ({
     ? APP_CONFIG.stage4.phoneRingingDialogue
     : viewMode === 'single'
       ? activeMemory.catComment
-      : 'Wahh kalau dijejerin semua di atas kain piknik di bawah langit senja gini, semua kenangan tentang kamu keliatan indah banget ya Dis~ ✨';
+      : 'Wahh kalau dijejerin semua di atas kain piknik di bawah langit senja gini, semua kenangan tentang kamu keliatan indah banget ya Adista~ ✨';
 
   return (
     <motion.section
@@ -600,7 +600,7 @@ export const Stage4Polaroid: React.FC<Stage4PolaroidProps> = ({
             </div>
 
             <span className="bg-[#fffaf2] text-[#3b2f2f] text-xs font-bold px-2.5 py-0.5 rounded-full border border-[#3b2f2f] shadow-xs whitespace-nowrap">
-              Panggilan Masuk!
+              {APP_CONFIG.stage5.callerName} memanggil...
             </span>
           </motion.div>
         )}

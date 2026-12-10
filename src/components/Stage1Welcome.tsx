@@ -23,38 +23,148 @@ interface BridgeWaypoint {
   tiltDeg: number;
 }
 
-// 7 titik kontur jembatan batu dari Ujung Tangga Kanan Atas (keluar awan) -> Batu Depan (area merah)
+// 7 titik kontur lantai batu jembatan (dikalibrasi langsung pada permukaan anak tangga & batu jalanan)
+// Catatan: canvas KucingPunk memiliki GROUND_Y di 192/216 (11.1% di atas tepi bawah container),
+// sehingga nilai top sudah diberi offset tapak kaki (+1.5%..+2.5%) agar telapak benar-benar menempel di batu.
 const BRIDGE_DESCEND_WAYPOINTS: BridgeWaypoint[] = [
-  { left: 87, top: 56, scale: 0.58, tiltDeg: -18 }, // 1. Ujung Tangga Kanan Atas (Keluar Awan)
-  { left: 81, top: 63, scale: 0.68, tiltDeg: -22 }, // 2. Tangga Kanan Turun
-  { left: 74, top: 68, scale: 0.75, tiltDeg: 10 },  // 3. Lembah Tengah Jembatan
-  { left: 64, top: 63, scale: 0.84, tiltDeg: -4 },  // 4. Puncak Lengkung Jembatan
-  { left: 53, top: 76, scale: 0.94, tiltDeg: -18 }, // 5. Tangga Kiri Turun
-  { left: 46, top: 86, scale: 1.02, tiltDeg: -6 },  // 6. Pelataran Batu Depan
-  { left: 41.5, top: 93.5, scale: 1.06, tiltDeg: 0 }, // 7. Titik Akhir — Batu Cobblestone Depan
+  { left: 86.0, top: 59.0, scale: 0.54, tiltDeg: -16 }, // 1. Ujung Tangga Kanan Atas (Keluar/Masuk Awan)
+  { left: 82.5, top: 67.2, scale: 0.63, tiltDeg: -20 }, // 2. Tengah Tangga Kanan Turun
+  { left: 77.5, top: 73.2, scale: 0.72, tiltDeg: -6 },  // 3. Dataran Batu Sebelum Lengkung Jembatan
+  { left: 65.5, top: 72.2, scale: 0.82, tiltDeg: -4 },  // 4. Lantai Dalam Jembatan (di balik pagar batu depan)
+  { left: 56.5, top: 76.0, scale: 0.90, tiltDeg: -22 }, // 5. Tengah Anak Tangga Batu Kiri Turun
+  { left: 52.0, top: 84.0, scale: 0.98, tiltDeg: -14 }, // 6. Anak Tangga Terbawah Menuju Pelataran
+  { left: 42.0, top: 93.5, scale: 1.04, tiltDeg: 0 },   // 7. Titik Berhenti Akhir (Tengah Batu Cobblestone Depan)
 ];
 
-function buildKeyframes(waypoints: BridgeWaypoint[], tiltScale = 0.45) {
+// Jalur kupu-kupu pastel melayang 6%-8% tepat di atas lantai jembatan lalu terus terbang menghilang ke kiri
+const BUTTERFLY_WAYPOINTS: BridgeWaypoint[] = [
+  { left: 86.0, top: 51.0, scale: 0.52, tiltDeg: -14 },
+  { left: 82.5, top: 58.5, scale: 0.62, tiltDeg: 10 },
+  { left: 77.5, top: 63.5, scale: 0.72, tiltDeg: -12 },
+  { left: 65.0, top: 60.5, scale: 0.82, tiltDeg: 12 },
+  { left: 56.5, top: 66.5, scale: 0.90, tiltDeg: -12 },
+  { left: 52.0, top: 74.0, scale: 0.96, tiltDeg: 8 },
+  { left: 42.0, top: 82.0, scale: 1.00, tiltDeg: -10 },
+  { left: 20.0, top: 72.0, scale: 1.02, tiltDeg: 8 },
+  { left: -8.0, top: 60.0, scale: 0.95, tiltDeg: -8 },
+];
+
+function catmullRom(p0: number, p1: number, p2: number, p3: number, u: number): number {
+  const u2 = u * u;
+  const u3 = u2 * u;
+  return (
+    0.5 *
+    (2 * p1 +
+      (-p0 + p2) * u +
+      (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 +
+      (-p0 + 3 * p1 - 3 * p2 + p3) * u3)
+  );
+}
+
+/**
+ * Mengubah daftar waypoint menjadi kurva Catmull-Rom berkelanjutan yang di-resample
+ * berdasarkan panjang busur (arc-length), sehingga kecepatan gerak 100% konstan
+ * saat diputar dengan ease: "linear" (tanpa berhenti-berhenti di tiap waypoint).
+ */
+function buildSmoothSplineKeyframes(
+  waypoints: BridgeWaypoint[],
+  tiltScale: number,
+  sampleCount = 60
+) {
+  const segCount = waypoints.length - 1;
+  const denseSteps = segCount * 36;
+  const dense: Array<BridgeWaypoint & { dist: number }> = [];
+
+  let totalDist = 0;
+  for (let i = 0; i <= denseSteps; i++) {
+    const raw = (i / denseSteps) * segCount;
+    const seg = Math.min(segCount - 1, Math.floor(raw));
+    const u = raw - seg;
+
+    const p0 = waypoints[Math.max(0, seg - 1)];
+    const p1 = waypoints[seg];
+    const p2 = waypoints[Math.min(segCount, seg + 1)];
+    const p3 = waypoints[Math.min(segCount, seg + 2)];
+
+    const left = catmullRom(p0.left, p1.left, p2.left, p3.left, u);
+    const top = catmullRom(p0.top, p1.top, p2.top, p3.top, u);
+    const scale = catmullRom(p0.scale, p1.scale, p2.scale, p3.scale, u);
+    const tiltDeg = catmullRom(p0.tiltDeg, p1.tiltDeg, p2.tiltDeg, p3.tiltDeg, u);
+
+    if (i > 0) {
+      const prev = dense[i - 1];
+      totalDist += Math.hypot(left - prev.left, top - prev.top);
+    }
+
+    dense.push({ left, top, scale, tiltDeg, dist: totalDist });
+  }
+
+  const leftArr: string[] = [];
+  const topArr: string[] = [];
+  const scaleArr: number[] = [];
+  const rotateArr: number[] = [];
+
+  let cursor = 0;
+  for (let k = 0; k < sampleCount; k++) {
+    const targetDist = (k / (sampleCount - 1)) * totalDist;
+    while (cursor < dense.length - 2 && dense[cursor + 1].dist < targetDist) {
+      cursor++;
+    }
+    const a = dense[cursor];
+    const b = dense[cursor + 1];
+    const span = b.dist - a.dist;
+    const f = span > 1e-6 ? (targetDist - a.dist) / span : 0;
+
+    const left = a.left + (b.left - a.left) * f;
+    const top = a.top + (b.top - a.top) * f;
+    const scale = a.scale + (b.scale - a.scale) * f;
+    const tiltDeg = a.tiltDeg + (b.tiltDeg - a.tiltDeg) * f;
+
+    leftArr.push(`${left.toFixed(2)}%`);
+    topArr.push(`${top.toFixed(2)}%`);
+    scaleArr.push(Number(scale.toFixed(3)));
+    rotateArr.push(Number((tiltDeg * tiltScale).toFixed(1)));
+  }
+
   return {
-    left: waypoints.map((p) => `${p.left}%`),
-    top: waypoints.map((p) => `${p.top}%`),
-    scale: waypoints.map((p) => p.scale),
-    rotate: waypoints.map((p) => Number((p.tiltDeg * tiltScale).toFixed(1))),
+    left: leftArr,
+    top: topArr,
+    scale: scaleArr,
+    rotate: rotateArr,
   };
 }
 
-// Jalur kupu-kupu melayang anggun menyusuri jembatan lalu terus menjauh & menghilang ke arah kiri layar
+const SPLINE_SAMPLES = 60;
+
+// Jalur kupu-kupu melayang anggun menyusuri kurva jembatan lalu terus menghilang ke kiri
 const BUTTERFLY_PATH_KF = {
-  left: ['87%', '79%', '68%', '55%', '38%', '16%', '-8%'],
-  top: ['54%', '56%', '60%', '56%', '64%', '60%', '52%'],
-  scale: [0.52, 0.64, 0.76, 0.86, 0.96, 1.02, 0.95],
-  rotate: [-10, 6, -12, 8, -10, 6, -8],
+  ...buildSmoothSplineKeyframes(BUTTERFLY_WAYPOINTS, 0.75, SPLINE_SAMPLES),
+  opacity: Array.from({ length: SPLINE_SAMPLES }, (_, i) => {
+    const t = i / (SPLINE_SAMPLES - 1);
+    if (t < 0.08) return Number((t / 0.08).toFixed(2));
+    if (t > 0.88) return Number(Math.max(0, (1 - t) / 0.12).toFixed(2));
+    return 1;
+  }),
 };
 
-// Jalur lari Kucing Punk menyusuri 7 titik jembatan (kanan atas -> batu paling kiri)
-const CAT_DESCEND_KF = buildKeyframes(BRIDGE_DESCEND_WAYPOINTS, 0.42);
-// Jalur keluar Langkah 5: naik kembali menyusuri jembatan ke ujung kanan atas
-const CAT_EXIT_KF = buildKeyframes([...BRIDGE_DESCEND_WAYPOINTS].reverse(), 0.35);
+// Jalur lari Kucing Punk menyusuri kurva mulus 7 titik jembatan (kanan atas -> batu kiri)
+const CAT_DESCEND_KF = {
+  ...buildSmoothSplineKeyframes(BRIDGE_DESCEND_WAYPOINTS, 0.42, SPLINE_SAMPLES),
+  opacity: Array.from({ length: SPLINE_SAMPLES }, (_, i) => {
+    const t = i / (SPLINE_SAMPLES - 1);
+    return t < 0.05 ? Number((t / 0.05).toFixed(2)) : 1;
+  }),
+};
+
+// Jalur lari keluar Langkah 5: naik kembali menyusuri kurva jembatan ke awan kanan atas
+const CAT_EXIT_KF = {
+  ...buildSmoothSplineKeyframes([...BRIDGE_DESCEND_WAYPOINTS].reverse(), 0.35, SPLINE_SAMPLES),
+  opacity: Array.from({ length: SPLINE_SAMPLES }, (_, i) => {
+    const t = i / (SPLINE_SAMPLES - 1);
+    return t > 0.86 ? Number(Math.max(0, (1 - t) / 0.14).toFixed(2)) : 1;
+  }),
+};
+
 const CAT_FINAL_PT = BRIDGE_DESCEND_WAYPOINTS[BRIDGE_DESCEND_WAYPOINTS.length - 1];
 
 /**
@@ -172,7 +282,7 @@ const CloudPuffBurst: React.FC = () => {
 
   return (
     <div
-      style={{ left: '87%', top: '56%' }}
+      style={{ left: '86%', top: '58%' }}
       className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 z-30"
       aria-hidden="true"
     >
@@ -341,26 +451,26 @@ export const Stage1Welcome: React.FC<Stage1WelcomeProps> = ({
       setShowCloudBurst(false);
     }, 1550);
 
-    // 2.85s: Kupu-kupu sudah terbang menjauh keluar & menghilang ke arah kiri layar
+    // 2.95s: Kupu-kupu sudah terbang menjauh keluar & menghilang ke arah kiri layar
     const butterflyExitTimer = window.setTimeout(() => {
       setShowButterfly(false);
-    }, 2850);
+    }, 2950);
 
-    // 2.75s: Kucing Punk tiba di batu cobblestone depan (41.5%, 93.5%) & mengerem halus
+    // 3.15s (0.55s + 2.6s lari mulus): Kucing Punk tiba di batu kiri (36%, 83.5%) & mengerem halus 0.25s
     const skidTimer = window.setTimeout(() => {
       setChaseSubPhase('skidding');
-    }, 2750);
-
-    // 3.15s: Kucing Punk menoleh ke depan & sadar ada Adis
-    const noticeTimer = window.setTimeout(() => {
-      setChaseSubPhase('noticing');
     }, 3150);
 
-    // 3.55s: Munculkan judul "Hai, Adis ✨" + bubble sapaan (Langkah 1)
+    // 3.40s: Kucing Punk menoleh ke depan & sadar ada Adis
+    const noticeTimer = window.setTimeout(() => {
+      setChaseSubPhase('noticing');
+    }, 3400);
+
+    // 3.75s: Munculkan judul "Hai, Adis ✨" + bubble sapaan (Langkah 1)
     const introTimer = window.setTimeout(() => {
       setChaseSubPhase('done');
       setStep(1);
-    }, 3550);
+    }, 3750);
 
     return () => {
       window.clearTimeout(burstTimer);
@@ -445,7 +555,7 @@ export const Stage1Welcome: React.FC<Stage1WelcomeProps> = ({
     const zoomAndCloudTimer = window.setTimeout(() => {
       setIsCloudVeilExiting(true);
       onStartJourney();
-    }, 2100);
+    }, 1850);
 
     return () => {
       window.clearTimeout(zoomAndCloudTimer);
@@ -473,7 +583,7 @@ export const Stage1Welcome: React.FC<Stage1WelcomeProps> = ({
             ? dialogues[2]
             : step === 4
               ? dialogues[3]
-              : APP_CONFIG.stage1.leadOutDialogue;
+              : undefined;
 
   const isRunningLeft =
     step === 0 && (chaseSubPhase === 'chasing' || chaseSubPhase === 'skidding');
@@ -586,9 +696,9 @@ export const Stage1Welcome: React.FC<Stage1WelcomeProps> = ({
               top: BUTTERFLY_PATH_KF.top,
               scale: BUTTERFLY_PATH_KF.scale,
               rotate: BUTTERFLY_PATH_KF.rotate,
-              opacity: [0, 1, 1, 1, 1, 0.85, 0],
+              opacity: BUTTERFLY_PATH_KF.opacity,
             }}
-            transition={{ duration: 2.8, ease: 'easeInOut' }}
+            transition={{ duration: 2.9, ease: 'linear' }}
             style={{ transformOrigin: 'center center' }}
             className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 z-20 will-change-transform"
           >
@@ -615,7 +725,7 @@ export const Stage1Welcome: React.FC<Stage1WelcomeProps> = ({
                   top: CAT_EXIT_KF.top,
                   scale: CAT_EXIT_KF.scale,
                   rotate: CAT_EXIT_KF.rotate,
-                  opacity: [1, 1, 1, 1, 1, 0.85, 0],
+                  opacity: CAT_EXIT_KF.opacity,
                 }
               : chaseSubPhase === 'waiting'
                 ? {
@@ -631,14 +741,14 @@ export const Stage1Welcome: React.FC<Stage1WelcomeProps> = ({
                       top: CAT_DESCEND_KF.top,
                       scale: CAT_DESCEND_KF.scale,
                       rotate: CAT_DESCEND_KF.rotate,
-                      opacity: [0, 1, 1, 1, 1, 1, 1],
+                      opacity: CAT_DESCEND_KF.opacity,
                     }
                   : chaseSubPhase === 'skidding'
                     ? {
                         left: `${CAT_FINAL_PT.left}%`,
                         top: `${CAT_FINAL_PT.top}%`,
                         scale: CAT_FINAL_PT.scale,
-                        rotate: [10, -7, 3, 0],
+                        rotate: [8, -5, 2, 0],
                         opacity: 1,
                       }
                     : {
@@ -652,17 +762,16 @@ export const Stage1Welcome: React.FC<Stage1WelcomeProps> = ({
           transition={
             step === 5
               ? {
-                  delay: 0.25,
-                  duration: 2.4,
-                  ease: 'easeInOut',
+                  duration: 2.0,
+                  ease: 'linear',
                 }
               : chaseSubPhase === 'chasing'
                 ? {
-                    duration: 2.2,
-                    ease: 'easeInOut',
+                    duration: 2.6,
+                    ease: 'linear',
                   }
                 : chaseSubPhase === 'skidding'
-                  ? { duration: 0.4, ease: 'easeOut' }
+                  ? { duration: 0.25, ease: 'easeOut' }
                   : { duration: 0.35, ease: 'easeOut' }
           }
           style={{ transformOrigin: 'bottom center' }}
@@ -676,8 +785,8 @@ export const Stage1Welcome: React.FC<Stage1WelcomeProps> = ({
               mood={currentMood}
               size="md"
               walkIn={false}
-              isRunning={chaseSubPhase === 'chasing'}
-              forceWalk={step === 5}
+              isRunning={chaseSubPhase === 'chasing' || step === 5}
+              forceWalk={false}
               patrol={false}
               onBubbleClick={handleBubbleClick}
               bubbleHint={bubbleHint}
@@ -691,6 +800,19 @@ export const Stage1Welcome: React.FC<Stage1WelcomeProps> = ({
             </div>
           )}
         </motion.div>
+
+        {/* 4. Lapisan Pagar Batu Depan Jembatan (2.5D Occlusion) agar Kucing Punk tampak berjalan DI DALAM lantai jembatan, bukan di atas pagar */}
+        <img
+          src="/assets/stage1-heaven-bg.jpg"
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          style={{
+            clipPath:
+              'polygon(56.5% 84.5%, 58.8% 75.0%, 62.2% 69.8%, 65.5% 67.3%, 69.0% 66.8%, 72.5% 68.5%, 76.0% 72.2%, 78.5% 76.0%, 75.0% 85.0%, 62.0% 85.0%)',
+          }}
+          className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center z-30 select-none"
+        />
       </div>
 
       {/* ================================================================ */}

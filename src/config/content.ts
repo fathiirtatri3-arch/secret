@@ -14,7 +14,7 @@ export interface PolaroidMemory {
 
 export const APP_CONFIG = {
   senderName: 'Fat',
-  recipientName: 'Adis',
+  recipientName: 'Adista',
   mascotName: 'Kucing Punk',
 
   // Password 6 digit (terbagi 3 pasang: 27 - 19 - 06)
@@ -51,13 +51,13 @@ export const APP_CONFIG = {
   // ==========================================================================
   stage1: {
     dialogues: [
-      'Eh?! Aduh ketahuan lagi ngejar kecoa deh... Halo Adis! Kenalin, aku Kucing Punk. Masih inget aku kan? Tenang, sekarang aku berhenti main-main dan bakal nemenin kamu di sini kok!',
+      'Eh?! Aduh ketahuan lagi ngejar kecoa deh... Halo Adista! Kenalin, aku Kucing Punk. Masih inget aku kan? Tenang, sekarang aku berhenti main-main dan bakal nemenin kamu di sini kok!',
       'Eh?! Lihat deh itu... foto siapa yang terbang kesini? Wah, ganteng banget mirip aku ya! Kangen yaa sama aku?',
       'Yah, terhempas angin lagi fotonya...',
       'Oh iya! Sebelum kita mulai perjalanan kecil ini, nyalain volume laptop/HP kamu atau pakai earphone dulu yaa biar suasananya kerasa banget!',
     ],
     polaroidCaption: 'Kucing Punk ✨',
-    leadOutDialogue: 'Ayo ikut aku ke sebelah sini Dis~',
+    leadOutDialogue: 'Ayo ikut aku ke sebelah sini Adista~',
     nextButtonLabel: 'Lanjut 🐾',
     step2ButtonLabel: 'Selanjutnya →',
     step3ButtonLabel: 'Lanjut →',
@@ -73,15 +73,15 @@ export const APP_CONFIG = {
     initialDialogue:
       'Waduh hampir aja ketimpa! Nah, coba masukin 6 angka rahasianya di kotak ini! Kata kuncinya ada di kertas kecil yang barusan kamu terima loh~',
     wrongDialogue: 'Waduh salah, coba inget lagi pelan-pelan~',
-    successDialogue: 'Yeay bener!! Pinter banget sih Adis, yuk kita buka suratnya~ ✨',
+    successDialogue: 'Yeay bener!! Pinter banget sih Adista, yuk kita buka suratnya~ ✨',
     helpButtonLabel: 'Butuh bantuan Punk?',
     hints: {
       step1:
-        'Hehe bingung ya? Masa kamu lupa sih... Coba inget-inget, tanggal berapa kamu pertama kali chat di WA sama Kak Fat? Petunjuknya ada di kertas awal loh!',
+        'Hehe bingung ya? Masa kamu lupa sih... Coba inget-inget, tanggal berapa kamu pertama kali chat di WA sama pengirim surat ini? Petunjuknya ada di kertas awal loh!',
       step2:
-        'Nah pinter! Sekarang yang tengah nih, tanggal berapa waktu kamu bikin buket bunga kertas spesial buat Kak Fat?',
+        'Nah pinter! Sekarang yang tengah nih, tanggal berapa waktu kamu bikin buket bunga kertas spesial itu?',
       step3:
-        'Dikit lagi kebuka! Dua angka terakhir: tanggal berapa waktu kamu ngehubungin Kak Fat lagi cuma buat nanyain kabar pas kalian udah nggak kabaran?',
+        'Dikit lagi kebuka! Dua angka terakhir: tanggal berapa waktu kamu ngehubungin lagi cuma buat nanyain kabar pas kalian udah nggak kabaran?',
     },
   },
 
@@ -91,33 +91,29 @@ export const APP_CONFIG = {
   stage3: {
     envelopeDialogue: 'Ada titipan surat buat kamu tuh, klik amplopnya buat buka!',
     envelopeHint: 'Ketuk amplop merah untuk membuka',
-    letterTitle: 'Untuk Adis,',
-    letterSignature: '— Fat',
+    letterTitle: 'Untuk Adista,',
+    letterSignature: '— Dari aku',
     saveNoteButtonLabel: 'Simpan Note Ini',
     foldedNoteText: 'I Love You',
     bouquetDialogue:
-      'Suratnya udah dilipat rapi dan diselipin ke buket bunga kertas ini buat kamu, Dis... Yuk liat kenangan selanjutnya 🌹',
+      'Suratnya udah dilipat rapi dan diselipin ke buket bunga kertas ini buat kamu, Adista... Yuk liat kenangan selanjutnya 🌹',
     continueFromBouquetLabel: 'Lihat Galeri Kenangan →',
 
-    // Komentar kecil Kucing Punk saat Adis sedang membaca surat
+    // Komentar kecil Kucing Punk saat Adista sedang membaca surat
     readingComments: [
-      'Pelan-pelan aja bacanya ya Dis, aku temenin dari pojok sini~',
-      'Kak Fat nulis ini beneran tulus dari hati loh, Dis...',
+      'Pelan-pelan aja bacanya ya Adista, aku temenin dari pojok sini~',
+      'Surat ini ditulis beneran tulus dari hati loh, Adista...',
       'Kalau udah selesai baca, klik "Simpan Note Ini" di bagian paling bawah ya 🐾',
     ],
 
     // ------------------------------------------------------------------------
     // DRAFT SURAT PERMINTAAN MAAF
-    // Fat bisa menambahkan atau mengubah paragraf di array bawah ini.
     // Setiap string di dalam array akan tampil sebagai satu paragraf terpisah.
     // ------------------------------------------------------------------------
     letterParagraphs: [
-      'Halo Adis, makasih ya sudah mau meluangkan waktu buat buka sampai sejauh ini. Aku bikin ini bukan karena hari spesial apa-apa, tapi murni karena ada rasa bersalah yang selama ini masih ganjel di hati aku.',
+      'Halo Adista, makasih ya sudah mau meluangkan waktu buat buka sampai sejauh ini. Aku bikin ini bukan karena hari spesial apa-apa, tapi murni karena ada rasa bersalah yang selama ini masih ganjel di hati aku.',
       'Aku sadar dulu waktu kita lagi dekat-dekatnya lewat chat, aku malah menyia-nyiakan kepercayaan kamu dan dekat sama orang lain sampai akhirnya kamu kecewa dan milih buat berhenti saling berkabar.',
-      'Maaf ya Dis, aku beneran minta maaf dengan sungguh-sungguh atas sikap aku waktu itu. Aku nyesel banget udah bikin kamu ngerasa nggak dihargai.',
-      // [CATATAN UNTUK FAT]: Kamu bisa menambahkan paragraf cerita kenangan spesifik
-      // (misalnya momen chat favorit, cerita soal buket bunga kertas, atau hal kecil yang bikin kamu kangen)
-      // tepat di bawah baris ini dengan menambahkan string baru di array ini.
+      'Maaf ya Adista, aku beneran minta maaf dengan sungguh-sungguh atas sikap aku waktu itu. Aku nyesel banget udah bikin kamu ngerasa nggak dihargai.',
       'Lewat cara sederhana ini, aku cuma pengen nebus kesalahanku dan jujur kalau aku masih punya harapan buat bisa dekat lagi, memperbaiki semuanya dari awal, dan jalan bareng kamu lagi kalau kamu masih kasih aku satu kesempatan...',
     ],
   },
@@ -131,12 +127,12 @@ export const APP_CONFIG = {
     ringDelayMs: 3 * 60 * 1000, // 3 menit sebelum notifikasi telepon muncul otomatis
     quickContinueLabel: 'Lanjut →',
     admiringDialogues: [
-      'Wahh foto-foto kamu di sini cantik banget sih Dis... aku ikut liatin ya~',
-      'Kak Fat nyimpen semuanya rapi banget dari dulu sampai sekarang loh!',
+      'Wahh foto-foto kamu di sini cantik banget sih Adista... aku ikut liatin ya~',
+      'Semua kenangan ini disimpen rapi banget dari dulu sampai sekarang loh!',
       'Coba geser & liat satu-satu pelan-pelan ya, setiap fotonya punya cerita sendiri ✨',
     ],
     phoneRingingDialogue:
-      'Eh Dis, liat deh di sebelah kanan! Ada panggilan masuk tuh, coba pencet tombolnya buat diangkat!',
+      'Eh Adista, liat deh di sebelah kanan! Ada panggilan masuk dari Fat tuh, coba pencet tombolnya buat diangkat!',
     memories: [
       {
         id: 1,
@@ -187,9 +183,9 @@ export const APP_CONFIG = {
     rejectButtonLabel: 'Tidak, aku tidak akan memaafkanmu',
     forgiveButtonLabel: 'Ya, aku memaafkanmu',
     closingDialogueBeforeChoice:
-      'Panggilannya udah berakhir... Tapi ada satu pertanyaan penting dari Kak Fat buat kamu, Dis.',
+      'Panggilannya udah berakhir... Tapi ada satu pertanyaan penting dari Kak Fat buat kamu, Adista.',
     closingDialogueAfterChoice:
-      'Apapun keputusanmu, makasih udah mau dengerin isi hati Kak Fat sampai akhir ya Dis~',
+      'Apapun keputusanmu, makasih udah mau dengerin isi hati Kak Fat sampai akhir ya Adista~',
     whatsappButtonLabel: 'Hubungi Fat di WhatsApp 💬',
   },
 };

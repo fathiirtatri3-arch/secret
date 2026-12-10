@@ -622,7 +622,7 @@ export const Stage2Password: React.FC<Stage2PasswordProps> = ({
   const handleSolved = useCallback(() => {
     setIsSolved(true);
     setSolvedPhase('zoomOut');
-    setCatMessage('Yap benar! Pinter banget sih Adis, yuk kita buka suratnya!');
+    setCatMessage('Yap benar! Pinter banget sih Adista, yuk kita buka suratnya!');
     playSuccessChime();
 
     window.setTimeout(() => {
