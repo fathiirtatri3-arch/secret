@@ -916,7 +916,7 @@ export const Stage2Password: React.FC<Stage2PasswordProps> = ({
                   transformStyle: 'preserve-3d',
                   transformOrigin: 'bottom center',
                 }}
-                className="relative w-full h-full"
+                className="relative w-full h-full will-change-transform"
               >
                 <motion.div
                   initial={{ y: -320, opacity: 0, scale: 0.96, scaleY: 1 }}
@@ -1140,7 +1140,7 @@ export const Stage2Password: React.FC<Stage2PasswordProps> = ({
                           repeat: Infinity,
                           ease: 'easeInOut',
                         }}
-                        className="absolute inset-6 rounded-full bg-[radial-gradient(circle,#ffffff_0%,rgba(255,244,200,0.6)_55%,transparent_78%)] blur-md"
+                        className="absolute inset-6 rounded-full bg-[radial-gradient(circle,#ffffff_0%,rgba(255,244,200,0.65)_48%,transparent_78%)] will-change-transform"
                       />
                       {GATE_LIGHT_SPARKLES.map((s) => (
                         <motion.span
@@ -1190,7 +1190,7 @@ export const Stage2Password: React.FC<Stage2PasswordProps> = ({
                       transformOrigin: 'left center',
                       backfaceVisibility: 'hidden',
                     }}
-                    className="relative w-1/2 h-full bg-gradient-to-b from-[#f3ead8] via-[#eae0cc] to-[#dfd2bc] border-r-[2px] border-[#4a413d]/75 shadow-[inset_-6px_0_12px_rgba(122,102,78,0.16)]"
+                    className="relative w-1/2 h-full bg-gradient-to-b from-[#f3ead8] via-[#eae0cc] to-[#dfd2bc] border-r-[2px] border-[#4a413d]/75 shadow-[inset_-6px_0_12px_rgba(122,102,78,0.16)] will-change-transform"
                   >
                     <DoorOrnaments side="left" />
                   </motion.div>
@@ -1210,7 +1210,7 @@ export const Stage2Password: React.FC<Stage2PasswordProps> = ({
                       transformOrigin: 'right center',
                       backfaceVisibility: 'hidden',
                     }}
-                    className="relative w-1/2 h-full bg-gradient-to-b from-[#f3ead8] via-[#eae0cc] to-[#dfd2bc] border-l-[1px] border-[#9b8870] shadow-[inset_6px_0_12px_rgba(122,102,78,0.16)]"
+                    className="relative w-1/2 h-full bg-gradient-to-b from-[#f3ead8] via-[#eae0cc] to-[#dfd2bc] border-l-[1px] border-[#9b8870] shadow-[inset_6px_0_12px_rgba(122,102,78,0.16)] will-change-transform"
                   >
                     <DoorOrnaments side="right" />
                   </motion.div>

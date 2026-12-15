@@ -25,20 +25,18 @@ export const Stage5CallCard: React.FC = () => {
     >
       {/* Card Profil Panggilan Berakhir: Incoming-Call Shake singkat lalu Scale-Focus dramatis */}
       <motion.div
-        initial={{ scale: 0.8, opacity: 0, filter: 'blur(6px)' }}
+        initial={{ scale: 0.82, opacity: 0 }}
         animate={{
           x: [0, -10, 10, -8, 8, -4, 4, 0],
-          scale: [0.82, 0.94, 1.05, 1],
+          scale: [0.82, 0.94, 1.04, 1],
           opacity: [0, 1, 1, 1],
-          filter: ['blur(6px)', 'blur(2px)', 'blur(0px)', 'blur(0px)'],
         }}
         transition={{
           x: { duration: 0.45, ease: 'easeInOut' },
-          scale: { duration: 0.85, times: [0, 0.45, 0.78, 1], ease: 'easeOut' },
-          opacity: { duration: 0.35 },
-          filter: { duration: 0.75, ease: 'easeOut' },
+          scale: { duration: 0.78, times: [0, 0.45, 0.78, 1], ease: 'easeOut' },
+          opacity: { duration: 0.32 },
         }}
-        className="w-full max-w-md bg-[#fffaf2] px-6 py-7 sm:px-8 sm:py-8 sketch-box flex flex-col items-center text-center"
+        className="w-full max-w-md bg-[#fffaf2] px-6 py-7 sm:px-8 sm:py-8 sketch-box flex flex-col items-center text-center will-change-transform"
       >
         {/* Avatar Profil Kosong (Siluet Default Abu-abu) */}
         <div className="relative mb-3">
