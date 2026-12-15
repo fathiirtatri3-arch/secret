@@ -355,8 +355,9 @@ export const Stage4Polaroid: React.FC<Stage4PolaroidProps> = ({
                         style={{
                           zIndex: targetZIndex,
                           boxShadow: slot.shadow,
+                          backfaceVisibility: 'hidden',
                         }}
-                        className={`absolute inset-0 bg-[#fffefb] p-3 pb-5 border-2 border-[#3b2f2f] rounded-[4px] flex flex-col ${
+                        className={`absolute inset-0 bg-[#fffefb] p-3 pb-5 border-2 border-[#3b2f2f] rounded-[4px] flex flex-col will-change-transform ${
                           isTopCard ? 'cursor-pointer' : 'pointer-events-none'
                         }`}
                       >
@@ -471,7 +472,7 @@ export const Stage4Polaroid: React.FC<Stage4PolaroidProps> = ({
                         playPop();
                         setSelectedMemory(memory);
                       }}
-                      className="relative cursor-pointer w-[178px] sm:w-[192px] xl:w-[205px] bg-[#fffefb] p-2.5 pb-4 border-2 border-[#3b2f2f] rounded-[4px] shadow-[6px_10px_18px_rgba(64,42,28,0.26)] shrink-0"
+                      className="relative cursor-pointer w-[178px] sm:w-[192px] xl:w-[205px] bg-[#fffefb] p-2.5 pb-4 border-2 border-[#3b2f2f] rounded-[4px] shadow-[6px_10px_18px_rgba(64,42,28,0.26)] shrink-0 will-change-transform"
                     >
                       <div className="w-full aspect-[4/4.2] bg-[#efe5d8] border border-[#3b2f2f]/25 overflow-hidden rounded-[2px]">
                         {memory.type === 'video' ? (
@@ -614,7 +615,7 @@ export const Stage4Polaroid: React.FC<Stage4PolaroidProps> = ({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setSelectedMemory(null)}
-            className="fixed inset-0 z-50 bg-[#2b201c]/72 backdrop-blur-xs flex items-center justify-center p-4"
+            className="fixed inset-0 z-50 bg-[#2b201c]/78 flex items-center justify-center p-4"
           >
             <motion.div
               initial={{ scale: 0.9, opacity: 0 }}

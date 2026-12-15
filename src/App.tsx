@@ -1,17 +1,29 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, lazy, Suspense } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { APP_CONFIG } from './config/content';
 import { parseLrc, getActiveLyric, type LyricLine } from './utils/lrcParser';
 import { setSoundEffectsMuted, stopPhoneRing } from './utils/soundEffects';
+import { preloadStageAssets } from './utils/assetPreloader';
 import { SketchDoodles } from './components/SketchDoodles';
 import { FloatingMusicPlayer } from './components/FloatingMusicPlayer';
 import { CloudPartingOverlay } from './components/CloudPartingOverlay';
 import { DesktopOnlyGate } from './components/DesktopOnlyGate';
 import { Stage1Welcome } from './components/Stage1Welcome';
-import { Stage2Password } from './components/Stage2Password';
-import { Stage3Letter } from './components/Stage3Letter';
-import { Stage4Polaroid } from './components/Stage4Polaroid';
-import { Stage5CallCard } from './components/Stage5CallCard';
+
+// Code-splitting Stage 2-5 agar bundle awal lebih ringan, sambil di-prefetch di latar belakang
+const loadStage2 = () =>
+  import('./components/Stage2Password').then((m) => ({ default: m.Stage2Password }));
+const loadStage3 = () =>
+  import('./components/Stage3Letter').then((m) => ({ default: m.Stage3Letter }));
+const loadStage4 = () =>
+  import('./components/Stage4Polaroid').then((m) => ({ default: m.Stage4Polaroid }));
+const loadStage5 = () =>
+  import('./components/Stage5CallCard').then((m) => ({ default: m.Stage5CallCard }));
+
+const Stage2Password = lazy(loadStage2);
+const Stage3Letter = lazy(loadStage3);
+const Stage4Polaroid = lazy(loadStage4);
+const Stage5CallCard = lazy(loadStage5);
 
 type Stage = 1 | 2 | 3 | 4 | 5;
 
@@ -51,6 +63,21 @@ export const App: React.FC = () => {
   const [isCloudParting, setIsCloudParting] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  // Preload & pre-decode gambar serta chunk JS untuk stage berikutnya di latar belakang
+  useEffect(() => {
+    const nextLoader =
+      stage === 1
+        ? loadStage2
+        : stage === 2
+          ? loadStage3
+          : stage === 3
+            ? loadStage4
+            : stage === 4
+              ? loadStage5
+              : undefined;
+    preloadStageAssets(stage, nextLoader);
+  }, [stage]);
 
   // Fetch & parse /assets/lyrics.lrc secara otomatis (graceful fallback jika gagal)
   useEffect(() => {
@@ -208,38 +235,40 @@ export const App: React.FC = () => {
 
       {/* Konten Utama 5 Tahap */}
       <main className="relative z-10 w-full">
-        <AnimatePresence mode="wait">
-          {stage === 1 && (
-            <Stage1Welcome
-              key="stage-1"
-              onStartBgm={handleStartBgm}
-              onStartJourney={handleStartJourney}
-            />
-          )}
+        <Suspense fallback={null}>
+          <AnimatePresence mode="wait">
+            {stage === 1 && (
+              <Stage1Welcome
+                key="stage-1"
+                onStartBgm={handleStartBgm}
+                onStartJourney={handleStartJourney}
+              />
+            )}
 
-          {stage === 2 && (
-            <Stage2Password
-              key="stage-2"
-              onSuccess={() => goToStage(3)}
-            />
-          )}
+            {stage === 2 && (
+              <Stage2Password
+                key="stage-2"
+                onSuccess={() => goToStage(3)}
+              />
+            )}
 
-          {stage === 3 && (
-            <Stage3Letter
-              key="stage-3"
-              onComplete={() => goToStage(4)}
-            />
-          )}
+            {stage === 3 && (
+              <Stage3Letter
+                key="stage-3"
+                onComplete={() => goToStage(4)}
+              />
+            )}
 
-          {stage === 4 && (
-            <Stage4Polaroid
-              key="stage-4"
-              onAnswerCall={() => goToStage(5)}
-            />
-          )}
+            {stage === 4 && (
+              <Stage4Polaroid
+                key="stage-4"
+                onAnswerCall={() => goToStage(5)}
+              />
+            )}
 
-          {stage === 5 && <Stage5CallCard key="stage-5" />}
-        </AnimatePresence>
+            {stage === 5 && <Stage5CallCard key="stage-5" />}
+          </AnimatePresence>
+        </Suspense>
       </main>
     </div>
     </DesktopOnlyGate>

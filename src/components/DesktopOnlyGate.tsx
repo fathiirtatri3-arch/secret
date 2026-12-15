@@ -179,7 +179,7 @@ export const DesktopOnlyGate: React.FC<{ children: React.ReactNode }> = ({
             suaranya atau pakai earphone biar lebih kerasa.
           </p>
 
-          <p>Pelan-pelan aja bukanya, aku tunggu di sana.</p>
+          <p>Pelan-pelan aja bukanya,ga harus buru-buru kok. aku tunggu di sana.</p>
         </div>
 
         <p className="mt-5 font-caveat text-2xl text-right text-[#7a4b43] font-semibold">

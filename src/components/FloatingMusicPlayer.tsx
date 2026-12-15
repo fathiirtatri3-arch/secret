@@ -28,7 +28,7 @@ export const FloatingMusicPlayer: React.FC<FloatingMusicPlayerProps> = ({
         initial={{ y: -24, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.45, ease: 'easeOut' }}
-        className="pointer-events-auto flex items-center gap-2.5 bg-[#fffaf2]/95 backdrop-blur-sm px-3.5 py-1.5 sketch-pill"
+        className="pointer-events-auto flex items-center gap-2.5 bg-[#fffaf2]/96 px-3.5 py-1.5 sketch-pill will-change-transform"
       >
         {/* Ikon musik berdenyut lembut saat lagu berjalan */}
         <motion.div
@@ -78,7 +78,7 @@ export const FloatingMusicPlayer: React.FC<FloatingMusicPlayerProps> = ({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 4 }}
             transition={{ duration: 0.35, ease: 'easeInOut' }}
-            className="mt-1.5 px-3.5 py-1 bg-[#fffdf8]/88 backdrop-blur-[2px] border border-[#3b2f2f]/20 rounded-full shadow-xs max-w-[90vw]"
+            className="mt-1.5 px-3.5 py-1 bg-[#fffdf8]/95 border border-[#3b2f2f]/20 rounded-full shadow-xs max-w-[90vw]"
           >
             <p className="font-caveat text-[17px] sm:text-[19px] text-[#6a4c45] text-center leading-tight">
               ♪ {activeLyric.text}

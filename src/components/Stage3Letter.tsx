@@ -82,8 +82,8 @@ const InteractivePolaroid3D: React.FC = () => {
             rotateY: tilt.rotateY,
           }}
           transition={{ type: 'spring', stiffness: 220, damping: 20 }}
-          style={{ transformStyle: 'preserve-3d' }}
-          className="relative w-64 bg-[#fffefb] p-3 pb-5 border-2 border-[#3b2f2f] rounded-[4px] shadow-[12px_16px_28px_rgba(64,42,28,0.28)] cursor-pointer"
+          style={{ transformStyle: 'preserve-3d', backfaceVisibility: 'hidden' }}
+          className="relative w-64 bg-[#fffefb] p-3 pb-5 border-2 border-[#3b2f2f] rounded-[4px] shadow-[12px_16px_28px_rgba(64,42,28,0.28)] cursor-pointer will-change-transform"
         >
           {/* Selotip pastel sketsa di atas bingkai */}
           <div className="w-16 h-4 bg-[#f4d7b5]/85 border border-[#b08d6c]/45 -rotate-2 mx-auto -mt-5 mb-2 rounded-xs" />
@@ -208,9 +208,8 @@ export const Stage3Letter: React.FC<Stage3LetterProps> = ({ onComplete }) => {
       animate={{ opacity: 1 }}
       exit={{
         opacity: 0,
-        scale: 1.04,
-        filter: 'blur(6px)',
-        transition: { duration: 0.7, ease: SMOOTH_EASE },
+        scale: 1.03,
+        transition: { duration: 0.55, ease: SMOOTH_EASE },
       }}
       transition={{ duration: 0.55 }}
       className="relative z-10 min-h-screen w-full flex flex-col items-center justify-center px-4 pt-28 pb-16 overflow-hidden"
@@ -371,7 +370,7 @@ export const Stage3Letter: React.FC<Stage3LetterProps> = ({ onComplete }) => {
                     transformOrigin: 'top center',
                     transformStyle: 'preserve-3d',
                   }}
-                  className={`pointer-events-none absolute inset-x-0 top-[18%] h-[52%] ${
+                  className={`pointer-events-none absolute inset-x-0 top-[18%] h-[52%] will-change-transform ${
                     phase === 'opening' ? 'z-[15]' : 'z-40'
                   }`}
                 >
