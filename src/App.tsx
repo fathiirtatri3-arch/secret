@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useCallback, lazy, Suspense } from 
 import { AnimatePresence } from 'framer-motion';
 import { APP_CONFIG } from './config/content';
 import { parseLrc, getActiveLyric, type LyricLine } from './utils/lrcParser';
-import { setSoundEffectsMuted, stopPhoneRing } from './utils/soundEffects';
+import { stopPhoneRing } from './utils/soundEffects';
 import { preloadStageAssets } from './utils/assetPreloader';
 import { SketchDoodles } from './components/SketchDoodles';
 import { FloatingMusicPlayer } from './components/FloatingMusicPlayer';
@@ -27,11 +27,15 @@ const Stage5CallCard = lazy(loadStage5);
 
 type Stage = 1 | 2 | 3 | 4 | 5;
 
-const BGM_TARGET_VOLUME = 0.72;
+const BGM_DEFAULT_VOLUME = 0.72;
 const BGM_FADE_IN_SEC = 7.5;
 const BGM_FADE_OUT_SEC = 6.5;
 
-function computeBgmVolume(currentTime: number, duration: number): number {
+function computeBgmVolume(
+  currentTime: number,
+  duration: number,
+  targetVolume: number
+): number {
   let factor = 1;
 
   if (currentTime < BGM_FADE_IN_SEC) {
@@ -50,19 +54,21 @@ function computeBgmVolume(currentTime: number, duration: number): number {
     factor = Math.pow(progress, 1.7);
   }
 
-  return Math.max(0, Math.min(1, BGM_TARGET_VOLUME * factor));
+  return Math.max(0, Math.min(1, targetVolume * factor));
 }
 
 export const App: React.FC = () => {
   const [stage, setStage] = useState<Stage>(1);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
+  const [bgmVolume, setBgmVolume] = useState(BGM_DEFAULT_VOLUME);
   const [lyrics, setLyrics] = useState<LyricLine[]>([]);
   const [hasLyricsLoaded, setHasLyricsLoaded] = useState(false);
   const [activeLyric, setActiveLyric] = useState<LyricLine | null>(null);
   const [isCloudParting, setIsCloudParting] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const bgmVolumeRef = useRef(BGM_DEFAULT_VOLUME);
 
   // Preload & pre-decode gambar serta chunk JS untuk stage berikutnya di latar belakang
   useEffect(() => {
@@ -141,7 +147,11 @@ export const App: React.FC = () => {
 
     const updateVolume = () => {
       if (!audio.paused) {
-        audio.volume = computeBgmVolume(audio.currentTime, audio.duration);
+        audio.volume = computeBgmVolume(
+          audio.currentTime,
+          audio.duration,
+          bgmVolumeRef.current
+        );
       }
       rafId = window.requestAnimationFrame(updateVolume);
     };
@@ -158,7 +168,11 @@ export const App: React.FC = () => {
     const audio = audioRef.current;
     if (audio) {
       audio.loop = true;
-      audio.volume = computeBgmVolume(audio.currentTime, audio.duration);
+      audio.volume = computeBgmVolume(
+        audio.currentTime,
+        audio.duration,
+        bgmVolumeRef.current
+      );
       audio.muted = isMuted;
       audio
         .play()
@@ -187,13 +201,27 @@ export const App: React.FC = () => {
     }, 1920);
   }, [handleStartBgm]);
 
+  const handleChangeBgmVolume = useCallback((nextVolume: number) => {
+    const clamped = Math.max(0, Math.min(1, nextVolume));
+    bgmVolumeRef.current = clamped;
+    setBgmVolume(clamped);
+
+    const audio = audioRef.current;
+    if (audio) {
+      if (clamped > 0 && audio.muted) {
+        audio.muted = false;
+        setIsMuted(false);
+      }
+      audio.volume = computeBgmVolume(audio.currentTime, audio.duration, clamped);
+    }
+  }, []);
+
   const handleToggleMute = useCallback(() => {
     setIsMuted((prev) => {
       const next = !prev;
       if (audioRef.current) {
         audioRef.current.muted = next;
       }
-      setSoundEffectsMuted(next);
       return next;
     });
   }, []);
@@ -227,6 +255,8 @@ export const App: React.FC = () => {
       <FloatingMusicPlayer
         isPlaying={isPlaying}
         isMuted={isMuted}
+        volume={bgmVolume}
+        onVolumeChange={handleChangeBgmVolume}
         onToggleMute={handleToggleMute}
         showLyrics={stage === 3 || stage === 4}
         activeLyric={activeLyric}

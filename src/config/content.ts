@@ -17,10 +17,10 @@ export const APP_CONFIG = {
   recipientName: 'Adista',
   mascotName: 'Kucing Punk',
 
-  // Password 6 digit (terbagi 3 pasang: 27 - 19 - 06)
+  // Password 6 digit (terbagi 3 pasang: 27 - 19 - 07)
   password: {
-    full: '271906',
-    pairs: ['27', '19', '06'] as const,
+    full: '271907',
+    pairs: ['27', '19', '07'] as const,
     hintDelayMs: 3 * 60 * 1000, // 3 menit sebelum bantuan muncul otomatis
   },
 
@@ -71,17 +71,17 @@ export const APP_CONFIG = {
     title: 'Kode Rahasia Kita',
     subtitle: 'Masukkan 6 angka spesial untuk membuka suratnya',
     initialDialogue:
-      'Waduh hampir aja ketimpa! Nah, coba masukin 6 angka rahasianya di kotak ini! Kata kuncinya ada di kertas kecil yang barusan kamu terima loh~',
+      'Waduh hampir aja ketimpa! Nah, coba masukin 6 angka rahasianya di kotak ini! Coba perhatiin lagi tanggal-tanggal di longtext WA yang barusan kamu baca loh~',
     wrongDialogue: 'Waduh salah, coba inget lagi pelan-pelan~',
     successDialogue: 'Yeay bener!! Pinter banget sih Adista, yuk kita buka suratnya~ ✨',
     helpButtonLabel: 'Butuh bantuan Punk?',
     hints: {
       step1:
-        'Hehe bingung ya? Masa kamu lupa sih... Coba inget-inget, tanggal berapa kamu pertama kali chat di WA sama pengirim surat ini? Petunjuknya ada di kertas awal loh!',
+        'Hehe bingung ya? Masa kamu lupa sih... Coba perhatiin lagi longtext di WA tadi, tanggal berapa waktu kalian pertama kali chat di WA?',
       step2:
-        'Nah pinter! Sekarang yang tengah nih, tanggal berapa waktu kamu bikin buket bunga kertas spesial itu?',
+        'Nah pinter! Sekarang yang tengah nih, coba lihat lagi di longtext WA tadi, tanggal berapa waktu kamu bikin buket bunga kertas spesial itu?',
       step3:
-        'Dikit lagi kebuka! Dua angka terakhir: tanggal berapa waktu kamu ngehubungin lagi cuma buat nanyain kabar pas kalian udah nggak kabaran?',
+        'Dikit lagi kebuka! Dua angka terakhir di longtext WA tadi: tanggal berapa waktu kamu ngehubungin lagi cuma buat nanyain kabar pas kalian udah nggak kabaran?',
     },
   },
 
