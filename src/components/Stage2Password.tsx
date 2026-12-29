@@ -501,7 +501,7 @@ export const Stage2Password: React.FC<Stage2PasswordProps> = ({
   const [isShaking, setIsShaking] = useState(false);
   const [isSolved, setIsSolved] = useState(false);
   const [catMessage, setCatMessage] = useState<string>(
-    'Waduh hampir aja ketimpa! Nah, coba masukin 6 angka rahasianya di gerbang ini! Kata kuncinya ada di kertas kecil yang barusan kamu terima loh~'
+    'Waduh hampir aja ketimpa! Nah, coba masukin 6 angka rahasianya di gerbang ini! Coba perhatiin lagi tanggal-tanggal di longtext WA yang barusan kamu baca loh~'
   );
 
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
